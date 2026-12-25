@@ -1,21 +1,21 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 + 3D FPS HANDS (fps_arms.glb)
-   Загрузка mercedes-benz_amg_e63_brabus_800 2.glb и fps_arms.glb из www/,
-   вращение штатного руля, скелетная анимация 3D-рук на руле и гидроручнике.
+   Запуск сразу в салон без стартовых окон, авто-звук при первом касании,
+   вращение штатного руля AMG, 3D-руки на руле и перехват гидроручника.
    ========================================================================== */
 
 (() => {
   'use strict';
 
   const state = {
-    started: false,
-    paused: true,
+    started: true,
+    paused: false,
     isNight: false,
     snowHeavy: true,
     gfx: 'high',
     soundEnabled: true,
 
-    // Посадка водителя (ползунки в меню)
+    // Посадка водителя (настраивается ползунками в паузе ⏸)
     seatX: -0.38,
     seatY: 1.12,
     seatZ: 0.12,
@@ -77,11 +77,9 @@
   dirLight.position.set(22, 45, 25);
   scene.add(dirLight);
 
-  // Подсветка салона E63 и перчаток рук
   const cabinLight = new THREE.PointLight(0xe2eeff, 1.25, 2.8);
   cabinLight.position.set(0, 1.38, -0.15);
 
-  // Фары
   const headlightLeft = new THREE.SpotLight(0xe0f2fe, 0, 95, Math.PI / 5, 0.45, 1.1);
   const headlightRight = new THREE.SpotLight(0xe0f2fe, 0, 95, Math.PI / 5, 0.45, 1.1);
   headlightLeft.position.set(-0.68, 0.72, -1.9);
@@ -304,12 +302,17 @@
 
   function updateStatusText() {
     if (state.e63Loaded && state.handsLoaded) {
-      modelStatusEl.style.color = '#34d399';
-      modelStatusEl.textContent = 'Готово! Mercedes-AMG E63 и 3D-руки загружены';
+      if (modelStatusEl) {
+        modelStatusEl.style.color = '#34d399';
+        modelStatusEl.textContent = 'Mercedes-AMG E63 и 3D-руки загружены';
+      }
+      if (typeof showToast === 'function') {
+        showToast('Mercedes-AMG E63 готов к заезду!', true);
+      }
     } else if (state.e63Loaded) {
-      modelStatusEl.textContent = 'Mercedes-AMG E63 загружен, грузим руки...';
+      if (modelStatusEl) modelStatusEl.textContent = 'Mercedes-AMG E63 загружен, грузим руки...';
     } else if (state.handsLoaded) {
-      modelStatusEl.textContent = '3D-руки загружены, грузим Mercedes-AMG E63...';
+      if (modelStatusEl) modelStatusEl.textContent = '3D-руки загружены, грузим Mercedes-AMG E63...';
     }
   }
 
@@ -383,8 +386,13 @@
       updateStatusText();
     },
     () => {
-      modelStatusEl.style.color = '#fbbf24';
-      modelStatusEl.textContent = 'Не найден файл машины mercedes-benz_amg_e63_brabus_800 2.glb';
+      if (modelStatusEl) {
+        modelStatusEl.style.color = '#fbbf24';
+        modelStatusEl.textContent = 'Не найден файл машины mercedes-benz_amg_e63_brabus_800 2.glb';
+      }
+      if (typeof showToast === 'function') {
+        showToast('Файл машины не найден в www/', false);
+      }
     }
   );
 
@@ -443,12 +451,14 @@
       updateStatusText();
     },
     () => {
-      modelStatusEl.style.color = '#fbbf24';
-      modelStatusEl.textContent = 'Не найден файл рук fps_arms.glb';
+      if (modelStatusEl) {
+        modelStatusEl.style.color = '#fbbf24';
+        modelStatusEl.textContent = 'Не найден файл рук fps_arms.glb';
+      }
     }
   );
 
-  // --- СИНТЕЗАТОР ЗВУКА V8 BITURBO ---
+  // --- СИНТЕЗАТОР ЗВУКА V8 BITURBO (АВТОЗАПУСК ПРИ ПЕРВОМ КАСАНИИ) ---
   let audioCtx = null;
   let engineOsc1 = null;
   let engineOsc2 = null;
@@ -494,6 +504,9 @@
     engineOsc2.start();
     turboOsc.start();
   }
+
+  document.addEventListener('touchstart', initAudio, { once: true });
+  document.addEventListener('mousedown', initAudio, { once: true });
 
   function triggerBackfire() {
     if (!audioCtx || !state.soundEnabled) return;
@@ -545,6 +558,7 @@
     const setActive = (val) => {
       controls[key] = val;
       el.classList.toggle('active', val);
+      if (val) initAudio();
     };
     el.addEventListener('touchstart', (e) => { e.preventDefault(); setActive(true); }, { passive: false });
     el.addEventListener('touchend', (e) => { e.preventDefault(); setActive(false); }, { passive: false });
