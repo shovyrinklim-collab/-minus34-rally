@@ -126,6 +126,27 @@
       background: rgba(255, 255, 255, 0.2);
     }
 
+    /* Компактный бейдж загрузки 3D-модели вверху экрана (не мешает езде) */
+    #toastStatus {
+      position: fixed;
+      top: max(68px, calc(env(safe-area-inset-top) + 56px));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 14, 22, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 20px;
+      z-index: 20;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    #toastStatus.hidden {
+      opacity: 0;
+    }
+
     .bottom-area {
       display: flex;
       flex-direction: column;
@@ -217,12 +238,13 @@
       border-color: #fbbf24;
     }
 
+    /* Меню паузы (скрыто при входе, открывается только по кнопке ⏸) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(5, 8, 15, 0.86);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: rgba(5, 8, 15, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -246,15 +268,9 @@
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
     .modal-title {
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 900;
-      letter-spacing: -0.3px;
-    }
-    .modal-sub {
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.72);
-      margin-top: 3px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .setting-row {
       display: flex;
@@ -304,12 +320,8 @@
       font-size: 15px;
       font-weight: 800;
       letter-spacing: 0.4px;
-      box-shadow: 0 10px 24px rgba(225, 29, 72, 0.4);
       cursor: pointer;
       touch-action: manipulation;
-    }
-    .primary-btn:active {
-      transform: scale(0.98);
     }
     #modelStatus {
       margin-top: 8px;
@@ -318,21 +330,11 @@
       color: #38bdf8;
       text-align: center;
     }
-    #errBanner {
-      display: none;
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(220, 38, 38, 0.25);
-      border: 1px solid #ef4444;
-      color: #fecaca;
-      font-size: 11px;
-      word-break: break-word;
-    }
   </style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+  <div id="toastStatus">Загрузка Mercedes-AMG E63 и 3D-рук...</div>
 
   <div id="hud">
     <div class="top-bar">
@@ -349,7 +351,7 @@
       <div class="top-actions">
         <button class="icon-btn" id="btnDayNight" title="День/Ночь">🌙</button>
         <button class="icon-btn" id="btnWeather" title="Снегопад">🌨️</button>
-        <button class="icon-btn" id="btnPause" title="Меню">⏸</button>
+        <button class="icon-btn" id="btnPause" title="Настройки">⏸</button>
       </div>
     </div>
 
@@ -375,10 +377,10 @@
     </div>
   </div>
 
-  <div class="modal-backdrop" id="menuModal">
+  <!-- Меню паузы (скрыто при входе!) -->
+  <div class="modal-backdrop hidden" id="menuModal">
     <div class="modal-card">
-      <div class="modal-title">−34° Rally • Mercedes-AMG E63</div>
-      <div class="modal-sub">Реальный 3D-салон + 3D-руки на руле и ручнике</div>
+      <div class="modal-title">Настройки кокпита E63</div>
 
       <div class="setting-row">
         <span>Посадка: Влево / Вправо</span>
@@ -409,20 +411,21 @@
         </div>
       </div>
 
-      <div id="modelStatus">Загрузка 3D-моделей...</div>
-      <button class="primary-btn" id="btnStart">ЗАПУСТИТЬ V8 И ПОЕХАТЬ</button>
-      <div id="errBanner"></div>
+      <div id="modelStatus">3D-модели подключены</div>
+      <button class="primary-btn" id="btnStart">ПРОДОЛЖИТЬ</button>
     </div>
   </div>
 
   <script>
-    window.addEventListener('error', function(e) {
-      var b = document.getElementById('errBanner');
-      if (b) {
-        b.style.display = 'block';
-        b.textContent = 'Ошибка: ' + (e.message || 'сбой скрипта');
+    function showToast(msg, autoHide) {
+      var t = document.getElementById('toastStatus');
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      if (autoHide) {
+        setTimeout(function() { t.classList.add('hidden'); }, 2500);
       }
-    });
+    }
 
     function loadScript(src, onload, onerror) {
       var s = document.createElement('script');
@@ -432,29 +435,27 @@
       document.body.appendChild(s);
     }
 
-    function startApp() {
-      loadScript('GLTFLoader.js', function() {
-        loadScript('game.js');
-      }, function() {
-        loadScript('https://jsdelivr.net', function() {
-          loadScript('game.js');
-        }, function() {
-          var b = document.getElementById('errBanner');
-          if (b) {
-            b.style.display = 'block';
-            b.textContent = 'Не загрузился GLTFLoader.js';
-          }
+    function bootGame() {
+      loadScript('game.js', function() {
+        showToast('Mercedes-AMG E63 готов к заезду!', true);
+      });
+    }
+
+    function loadLoader() {
+      loadScript('GLTFLoader.js', bootGame, function() {
+        loadScript('https://cloudflare.com', bootGame, function() {
+          loadScript('https://jsdelivr.net', bootGame, function() {
+            showToast('Ошибка загрузки GLTFLoader (проверь интернет)', false);
+          });
         });
       });
     }
 
-    loadScript('three.min.js', startApp, function() {
-      loadScript('https://cloudflare.com', startApp, function() {
-        var b = document.getElementById('errBanner');
-        if (b) {
-          b.style.display = 'block';
-          b.textContent = 'Не найден Three.js';
-        }
+    loadScript('three.min.js', loadLoader, function() {
+      loadScript('https://cloudflare.com', loadLoader, function() {
+        loadScript('https://jsdelivr.net', loadLoader, function() {
+          showToast('Ошибка загрузки Three.js (проверь интернет)', false);
+        });
       });
     });
   </script>
