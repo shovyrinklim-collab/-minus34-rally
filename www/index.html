@@ -3,331 +3,392 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>−34° · Day & Night</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>-34° Rally — AMG E63 Edition</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #04060a; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; color: #fff; }
-    canvas#gameCanvas { display: block; width: 100%; height: 100%; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070a0f;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      color: #fff;
+    }
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
 
-    /* Главное меню в стиле оригинала */
-    #mainMenu {
-      position: fixed; inset: 0; z-index: 30;
-      display: flex; flex-direction: column; justify-content: space-between;
-      padding: max(22px, env(safe-area-inset-top)) max(30px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(30px, env(safe-area-inset-left));
-      background: radial-gradient(circle at 50% 40%, rgba(12, 18, 28, 0.45), rgba(3, 5, 9, 0.88));
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
     }
-    .menu-header { display: flex; justify-content: space-between; align-items: center; }
-    .pill {
-      background: rgba(14, 18, 26, 0.72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.14); border-radius: 999px;
-      padding: 8px 16px; font-size: 13px; font-weight: 600; color: #e2e8f0;
-    }
-    .menu-center { text-align: center; margin: auto; }
-    .logo-temp { font-size: 64px; font-weight: 300; letter-spacing: -2px; line-height: 1; }
-    .logo-sub { font-size: 12px; letter-spacing: 3px; color: rgba(255,255,255,0.55); text-transform: uppercase; margin-top: 6px; }
 
-    .mode-row { display: flex; gap: 14px; justify-content: center; margin-top: 28px; flex-wrap: wrap; }
-    .btn-white {
-      background: #fff; color: #090d16; border: none; border-radius: 14px;
-      padding: 14px 28px; font-size: 16px; font-weight: 700; cursor: pointer;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
     }
-    .btn-dark {
-      background: rgba(16, 22, 32, 0.78); color: #fff;
-      border: 1px solid rgba(255,255,255,0.18); border-radius: 14px;
-      padding: 14px 24px; font-size: 16px; font-weight: 600; cursor: pointer;
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    }
-    .btn-white:active, .btn-dark:active { transform: scale(0.96); }
 
-    .tod-switch { display: inline-flex; background: rgba(12, 16, 24, 0.8); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 4px; margin-top: 18px; }
-    .tod-btn { padding: 8px 18px; border-radius: 9px; border: none; background: transparent; color: rgba(255,255,255,0.65); font-size: 13px; font-weight: 600; cursor: pointer; }
-    .tod-btn.active { background: #fff; color: #090d16; }
+    .telemetry-box {
+      background: rgba(10, 14, 22, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 8px 14px;
+    }
+    .telemetry-main {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .telemetry-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+      margin-top: 2px;
+      letter-spacing: 0.6px;
+    }
 
-    /* Игровой HUD как на скриншотах */
-    #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
-    .hud-top {
-      position: absolute; top: max(14px, env(safe-area-inset-top));
-      left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right));
-      display: flex; justify-content: space-between; align-items: flex-start;
+    .pacenote-box {
+      background: rgba(12, 16, 26, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 8px 22px;
+      text-align: center;
+      min-width: 170px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, border-color 0.2s ease;
     }
-    .tele-box { font-variant-numeric: tabular-nums; text-shadow: 0 2px 8px rgba(0,0,0,0.85); }
-    .tele-main { display: flex; gap: 16px; font-size: 17px; font-weight: 600; }
-    .tele-sub { font-size: 11px; letter-spacing: 1px; color: rgba(255,255,255,0.65); text-transform: uppercase; margin-top: 2px; }
+    .pacenote-box.danger {
+      border-color: rgba(255, 65, 85, 0.85);
+      transform: scale(1.04);
+    }
+    .pacenote-dir {
+      font-size: 19px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .pacenote-speed {
+      font-size: 12px;
+      font-weight: 600;
+      color: #ff4d5e;
+      margin-top: 1px;
+    }
 
-    .pacenote {
-      background: rgba(10, 14, 22, 0.58); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.14); border-radius: 14px;
-      padding: 7px 20px; text-align: center; min-width: 165px;
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
     }
-    .pn-dir { font-size: 17px; font-weight: 700; }
-    .pn-spd { font-size: 12px; color: rgba(255,255,255,0.72); margin-top: 1px; }
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(12, 16, 26, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.2);
+    }
 
-    .top-btns { display: flex; gap: 10px; pointer-events: auto; }
-    .circle-btn {
-      width: 42px; height: 42px; border-radius: 50%;
-      background: rgba(14, 18, 26, 0.62); border: 1px solid rgba(255,255,255,0.18);
-      color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center;
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer;
+    /* Bottom HUD & Touch Controls */
+    .bottom-area {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
-    .circle-btn:active { transform: scale(0.92); background: rgba(255,255,255,0.22); }
 
-    /* Спидометр и передача слева снизу (над рулём) */
-    .speed-cluster {
-      position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: 106px;
-      display: flex; align-items: center; gap: 12px;
-      text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+    .speed-overlay {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding-left: 6px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
     }
-    .gear-circle {
-      width: 32px; height: 32px; border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.45); background: rgba(0,0,0,0.45);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 15px; font-weight: 700;
+    .gear-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(220, 38, 38, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 900;
     }
-    .speed-num { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
-    .speed-unit { font-size: 13px; color: rgba(255,255,255,0.75); margin-left: 2px; }
+    .speed-num {
+      font-size: 38px;
+      font-weight: 900;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .speed-unit {
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.78);
+    }
 
-    /* Счётчик заноса справа над педалями */
-    #driftPanel {
-      position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: 112px;
-      text-align: right; opacity: 0; transition: opacity 0.15s;
-      text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: auto;
     }
-    #driftPanel.active { opacity: 1; }
-    .drift-lbl { font-size: 11px; letter-spacing: 1.5px; color: #fb923c; font-weight: 700; }
-    .drift-num { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-    /* Полупрозрачные сенсорные кнопки как в оригинале */
-    .pad-left, .pad-right {
-      position: absolute; bottom: max(18px, env(safe-area-inset-bottom));
-      display: flex; gap: 10px; pointer-events: auto;
+    .steer-group, .pedal-group {
+      display: flex;
+      gap: 10px;
     }
-    .pad-left { left: max(20px, env(safe-area-inset-left)); }
-    .pad-right { right: max(20px, env(safe-area-inset-right)); }
 
-    .touch-key {
-      height: 76px; border-radius: 16px;
-      background: rgba(14, 18, 26, 0.48); border: 1px solid rgba(255,255,255,0.16);
-      color: rgba(255,255,255,0.9); font-size: 22px; font-weight: 500;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    .ctrl-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 20px;
+      background: rgba(14, 18, 28, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 20px;
+      font-weight: 800;
+      transition: background 0.08s, transform 0.08s, border-color 0.08s;
     }
-    .key-steer { width: 82px; font-size: 26px; }
-    .key-pedal { width: 78px; }
-    .key-pedal span { font-size: 11px; margin-top: 4px; opacity: 0.85; font-weight: 600; }
-    .touch-key.pressed { background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.65); transform: scale(0.96); }
+    .ctrl-btn span {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    .ctrl-btn.active {
+      background: rgba(255, 255, 255, 0.25);
+      border-color: #fff;
+      transform: scale(0.95);
+    }
+    #btnHandbrake.active {
+      background: rgba(239, 68, 68, 0.55);
+      border-color: #ff4d5e;
+    }
+    #btnGas.active {
+      background: rgba(16, 185, 129, 0.45);
+      border-color: #34d399;
+    }
+    #btnBrake.active {
+      background: rgba(245, 158, 11, 0.45);
+      border-color: #fbbf24;
+    }
 
-    /* Меню настроек и паузы */
-    #settingsOverlay {
-      position: fixed; inset: 0; z-index: 40; display: none;
-      background: rgba(5, 8, 13, 0.84); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      padding: max(18px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left));
-      overflow-y: auto;
+    /* Start & Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.84);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
     }
-    .modal-inner { max-width: 780px; margin: 0 auto; }
-    .modal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .modal-title { font-size: 26px; font-weight: 700; }
-
-    .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
-    .card {
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 14px; padding: 12px 14px;
+    .modal-backdrop.hidden {
+      display: none;
     }
-    .card-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
-    .card-val { color: #38bdf8; font-weight: 700; }
-    .seg-bar { display: flex; gap: 6px; }
-    .seg {
-      flex: 1; padding: 7px 6px; border-radius: 8px; font-size: 12px; font-weight: 600;
-      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1);
-      color: #e2e8f0; cursor: pointer; text-align: center;
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: linear-gradient(160deg, rgba(22, 28, 42, 0.96), rgba(10, 14, 22, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
-    .seg.active { background: #fff; color: #090d16; border-color: #fff; }
-    input[type=range] { width: 100%; accent-color: #fff; }
-
-    .footer-btns { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; flex-wrap: wrap; }
+    .modal-title {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.3px;
+    }
+    .modal-sub {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.68);
+      margin-top: 4px;
+      margin-bottom: 16px;
+    }
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .setting-row:last-of-type {
+      border-bottom: none;
+    }
+    .seg-btns {
+      display: flex;
+      gap: 6px;
+    }
+    .seg-btn {
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .seg-btn.selected {
+      background: #e11d48;
+      border-color: #fb7185;
+    }
+    .primary-btn {
+      width: 100%;
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      box-shadow: 0 10px 24px rgba(225, 29, 72, 0.4);
+    }
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
   </style>
 </head>
 <body>
-
   <canvas id="gameCanvas"></canvas>
 
-  <!-- Главное меню -->
-  <div id="mainMenu">
-    <div class="menu-header">
-      <div class="pill">BMW M · −34°</div>
-      <button class="btn-dark" style="padding: 9px 16px; font-size: 13px;" onclick="openMenu(false)">⚙️ Графика, оптика и звук</button>
-    </div>
-
-    <div class="menu-center">
-      <div class="logo-temp">−34°</div>
-      <div class="logo-sub">Winter Rally Simulator</div>
-
-      <div class="mode-row">
-        <button class="btn-white" onclick="startRally('endless')">∞ Бесконечное ралли</button>
-        <button class="btn-dark" onclick="startRally('sprint')">🏁 Спринт · 2,5 км</button>
-      </div>
-
-      <div>
-        <div class="tod-switch">
-          <button class="tod-btn active" id="menuNightBtn" onclick="setTimeOfDay('night')">🌙 Ночь</button>
-          <button class="tod-btn" id="menuDayBtn" onclick="setTimeOfDay('day')">☀️ День</button>
-        </div>
-      </div>
-    </div>
-
-    <div style="text-align: center; font-size: 12px; color: rgba(255,255,255,0.45);">
-      Процедурный лес · Живые зеркала · Звук мотора и выхлопа
-    </div>
-  </div>
-
-  <!-- HUD во время езды -->
   <div id="hud">
-    <div class="hud-top">
-      <div class="tele-box">
-        <div class="tele-main">
-          <span id="hudDist">0 м</span>
-          <span id="hudTime">0:00.00</span>
-        </div>
-        <div class="tele-sub" id="hudSub">НОЧЬ · −34° · <span id="hudFps">60</span> FPS</div>
+    <div class="top-bar">
+      <div class="telemetry-box">
+        <div class="telemetry-main"><span id="distVal">0 м</span> &nbsp;<span id="timeVal">0:00.00</span></div>
+        <div class="telemetry-sub"><span id="modeLabel">ДЕНЬ</span> • −34° • <span id="fpsVal">60 FPS</span></div>
       </div>
 
-      <div class="pacenote">
-        <div class="pn-dir" id="pnDir">Прямо</div>
-        <div class="pn-spd" id="pnSpd">~ 110 км/ч</div>
+      <div class="pacenote-box" id="pacenoteBox">
+        <div class="pacenote-dir" id="pacenoteDir">Прямо</div>
+        <div class="pacenote-speed" id="pacenoteSpeed">Полный газ</div>
       </div>
 
-      <div class="top-btns">
-        <button class="circle-btn" id="hudTodBtn" onclick="toggleTimeOfDay()" title="День / Ночь">☀️</button>
-        <button class="circle-btn" id="hudWiperBtn" onclick="toggleWipers()" title="Дворники">🌧️</button>
-        <button class="circle-btn" onclick="openMenu(true)" title="Пауза">⏸️</button>
+      <div class="top-actions">
+        <button class="icon-btn" id="btnDayNight" title="День/Ночь">🌙</button>
+        <button class="icon-btn" id="btnWeather" title="Снегопад">🌨️</button>
+        <button class="icon-btn" id="btnCamera" title="Камера">🎥</button>
+        <button class="icon-btn" id="btnPause" title="Меню">⏸</button>
       </div>
     </div>
 
-    <div class="speed-cluster">
-      <div class="gear-circle" id="hudGear">1</div>
-      <div>
-        <span class="speed-num" id="hudSpeed">0</span>
+    <div class="bottom-area">
+      <div class="speed-overlay">
+        <span class="gear-badge" id="gearVal">1</span>
+        <span class="speed-num" id="speedVal">0</span>
         <span class="speed-unit">км/ч</span>
       </div>
-    </div>
 
-    <div id="driftPanel">
-      <div class="drift-lbl">ЗАНОС</div>
-      <div class="drift-num" id="driftVal">0° · 0.0 м</div>
-    </div>
-
-    <div class="pad-left">
-      <div class="touch-key key-steer" id="btnLeft">‹</div>
-      <div class="touch-key key-steer" id="btnRight">›</div>
-    </div>
-
-    <div class="pad-right">
-      <div class="touch-key key-pedal" id="btnHandbrake">(P)<span>Ручник</span></div>
-      <div class="touch-key key-pedal" id="btnBrake">⌄<span>Тормоз</span></div>
-      <div class="touch-key key-pedal" id="btnGas">^<span>Газ</span></div>
-    </div>
-  </div>
-
-  <!-- Меню настроек / Пауза -->
-  <div id="settingsOverlay">
-    <div class="modal-inner">
-      <div class="modal-top">
-        <div class="modal-title" id="modalTitle">Настройки графики</div>
-        <button class="circle-btn" onclick="closeMenu()">✕</button>
-      </div>
-
-      <div class="grid-cards">
-        <!-- Время суток -->
-        <div class="card">
-          <div class="card-head"><span>Время суток</span><span class="card-val" id="valTod">Ночь</span></div>
-          <div class="seg-bar">
-            <button class="seg active" id="optNight" onclick="setTimeOfDay('night')">🌙 Ночь</button>
-            <button class="seg" id="optDay" onclick="setTimeOfDay('day')">☀️ День</button>
-          </div>
+      <div class="controls-row">
+        <div class="steer-group">
+          <button class="ctrl-btn" id="btnLeft">‹<span>Влево</span></button>
+          <button class="ctrl-btn" id="btnRight">›<span>Вправо</span></button>
         </div>
 
-        <!-- Пресет графики -->
-        <div class="card">
-          <div class="card-head"><span>Пресет графики</span><span class="card-val" id="valPreset">Высокое</span></div>
-          <div class="seg-bar">
-            <button class="seg" onclick="applyPreset('low')">Низко</button>
-            <button class="seg" onclick="applyPreset('med')">Средне</button>
-            <button class="seg active" onclick="applyPreset('high')">Высоко</button>
-            <button class="seg" onclick="applyPreset('ultra')">Ультра</button>
-          </div>
+        <div class="pedal-group">
+          <button class="ctrl-btn" id="btnHandbrake">(P)<span>Ручник</span></button>
+          <button class="ctrl-btn" id="btnBrake">⌄<span>Тормоз</span></button>
+          <button class="ctrl-btn" id="btnGas">⌃<span>Газ</span></button>
         </div>
-
-        <!-- Масштаб рендера -->
-        <div class="card">
-          <div class="card-head"><span>Масштаб рендера</span><span class="card-val" id="valScale">90%</span></div>
-          <input type="range" id="rngScale" min="55" max="115" step="5" value="90" oninput="syncSettings()" />
-        </div>
-
-        <!-- Лимит FPS -->
-        <div class="card">
-          <div class="card-head"><span>Лимит FPS</span><span class="card-val" id="valFps">60</span></div>
-          <div class="seg-bar">
-            <button class="seg" onclick="setFpsLimit(30)">30</button>
-            <button class="seg active" onclick="setFpsLimit(60)">60</button>
-            <button class="seg" onclick="setFpsLimit(0)">Без лимита</button>
-          </div>
-        </div>
-
-        <!-- Отражения в зеркалах -->
-        <div class="card">
-          <div class="card-head"><span>Отражения в зеркалах</span><span class="card-val" id="valMirrors">30 FPS</span></div>
-          <div class="seg-bar">
-            <button class="seg" onclick="setMirrorMode(0)">Выкл</button>
-            <button class="seg active" onclick="setMirrorMode(2)">30 FPS</button>
-            <button class="seg" onclick="setMirrorMode(1)">60 FPS</button>
-          </div>
-        </div>
-
-        <!-- Качество теней -->
-        <div class="card">
-          <div class="card-head"><span>Качество теней (День)</span><span class="card-val" id="valShadows">Средние</span></div>
-          <div class="seg-bar">
-            <button class="seg" onclick="setShadows(0)">Выкл</button>
-            <button class="seg" onclick="setShadows(512)">Низк.</button>
-            <button class="seg active" onclick="setShadows(1024)">Средн.</button>
-            <button class="seg" onclick="setShadows(2048)">Высок.</button>
-          </div>
-        </div>
-
-        <!-- Фокусное расстояние (объектив) -->
-        <div class="card">
-          <div class="card-head"><span>Объектив камеры</span><span class="card-val" id="valFov">18 мм</span></div>
-          <input type="range" id="rngFov" min="15" max="24" step="1" value="18" oninput="syncSettings()" />
-        </div>
-
-        <!-- Дальность прорисовки -->
-        <div class="card">
-          <div class="card-head"><span>Дальность прорисовки</span><span class="card-val" id="valDraw">250 м</span></div>
-          <input type="range" id="rngDraw" min="130" max="420" step="20" value="250" oninput="syncSettings()" />
-        </div>
-
-        <!-- Плотность леса и снега -->
-        <div class="card">
-          <div class="card-head"><span>Плотность леса</span><span class="card-val" id="valTrees">100%</span></div>
-          <input type="range" id="rngTrees" min="40" max="150" step="10" value="100" oninput="syncSettings()" />
-        </div>
-
-        <!-- Звук мотора -->
-        <div class="card">
-          <div class="card-head"><span>Звук мотора и выхлопа</span><span class="card-val" id="valSound">Вкл (80%)</span></div>
-          <input type="range" id="rngSound" min="0" max="100" step="10" value="80" oninput="syncSettings()" />
-        </div>
-      </div>
-
-      <div class="footer-btns" id="pauseFooter">
-        <button class="btn-dark" onclick="restartRun()">Начать заново</button>
-        <button class="btn-dark" onclick="backToMainMenu()">Выход в меню</button>
-        <button class="btn-white" onclick="closeMenu()">Продолжить</button>
       </div>
     </div>
   </div>
 
-  <script src="three.min.js"></script>
+  <!-- Меню старта / настроек -->
+  <div class="modal-backdrop" id="menuModal">
+    <div class="modal-card">
+      <div class="modal-title">−34° Rally • AMG E63 S</div>
+      <div class="modal-sub">4MATIC+ Drift Mode • Зима • Кокпит с анимацией рук</div>
+
+      <div class="setting-row">
+        <span>Графика (FPS)</span>
+        <div class="seg-btns" id="gfxGroup">
+          <button class="seg-btn selected" data-val="high">60 FPS+</button>
+          <button class="seg-btn" data-val="ultra">Ультра</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <span>Подсветка AMG</span>
+        <div class="seg-btns" id="ambientGroup">
+          <button class="seg-btn selected" data-val="cyan">Бирюза</button>
+          <button class="seg-btn" data-val="red">AMG Красный</button>
+          <button class="seg-btn" data-val="purple">Неон</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <span>Живое зеркало</span>
+        <div class="seg-btns" id="mirrorGroup">
+          <button class="seg-btn selected" data-val="on">Вкл</button>
+          <button class="seg-btn" data-val="off">Выкл</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <span>Звук V8 Biturbo</span>
+        <div class="seg-btns" id="soundGroup">
+          <button class="seg-btn selected" data-val="on">Вкл</button>
+          <button class="seg-btn" data-val="off">Выкл</button>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="btnStart">ЗАПУСТИТЬ V8 И ПОЕХАТЬ</button>
+    </div>
+  </div>
+
+  <script src="https://cloudflare.com"></script>
   <script src="game.js"></script>
 </body>
 </html>
