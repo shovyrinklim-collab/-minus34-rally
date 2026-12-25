@@ -20,21 +20,20 @@ jobs:
           cp node_modules/three/build/three.min.js www/three.min.js
           cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
 
-          for f in www/mercedes*.glb mercedes*.glb; do
-            if [ -f "$f" ]; then
-              cp -f "$f" www/e63.glb
-              break
-            fi
-          done
+          # Находим модель Mercedes E63 независимо от регистра букв
+          E63_FILE=$(find . -maxdepth 2 -iname "*mercedes*" -o -iname "*e63*.glb" | head -n 1)
+          if [ -n "$E63_FILE" ] && [ "$E63_FILE" != "./www/e63.glb" ]; then
+            cp -f "$E63_FILE" www/e63.glb
+          fi
 
-          for f in www/burnout*.glb burnout*.glb; do
-            if [ -f "$f" ]; then
-              cp -f "$f" www/track.glb
-              break
-            fi
-          done
+          # Находим модель трассы (любой другой .glb кроме e63.glb и fps_arms.glb)
+          TRACK_FILE=$(find . -maxdepth 2 -iname "*.glb" ! -iname "e63.glb" ! -iname "*mercedes*" ! -iname "*fps_arms*" | head -n 1)
+          if [ -n "$TRACK_FILE" ] && [ "$TRACK_FILE" != "./www/track.glb" ]; then
+            cp -f "$TRACK_FILE" www/track.glb
+          fi
 
-          rm -f www/mercedes*.glb www/burnout*.glb www/fps_arms.glb
+          echo "Содержимое папки www перед сборкой:"
+          ls -lh www/
 
       - name: Build Native Swift WebKit IPA
         run: |
