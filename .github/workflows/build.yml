@@ -22,7 +22,16 @@ jobs:
           npm install three@0.128.0 --no-save
           cp node_modules/three/build/three.min.js www/three.min.js
           cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
-          cp -f *.glb www/ 2>/dev/null || true
+          if [ ! -f "www/e63.glb" ]; then
+            if [ -f "e63.glb" ]; then
+              cp -f "e63.glb" www/e63.glb
+            elif [ -f "www/mercedes-benz_amg_e63_brabus_800 2.glb" ]; then
+              mv "www/mercedes-benz_amg_e63_brabus_800 2.glb" www/e63.glb
+            elif [ -f "mercedes-benz_amg_e63_brabus_800 2.glb" ]; then
+              cp -f "mercedes-benz_amg_e63_brabus_800 2.glb" www/e63.glb
+            fi
+          fi
+          rm -f "www/mercedes-benz_amg_e63_brabus_800 2.glb" www/fps_arms.glb
 
       - name: Build Native Swift WebKit IPA
         run: |
@@ -119,10 +128,11 @@ jobs:
 
           chmod +x Payload/Minus34.app/Minus34
           codesign --force --sign - Payload/Minus34.app
-          zip -r minus34-ios.ipa Payload
+          zip -qry minus34-ios.ipa Payload
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: minus34-ios-ipa
           path: minus34-ios.ipa
+          compression-level: 0
