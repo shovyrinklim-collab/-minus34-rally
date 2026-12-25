@@ -132,4 +132,4 @@ jobs:
         with:
           name: minus34-ios-ipa
           path: minus34-ios.ipa
-          compression-level: 0
+          compression-level: 6
