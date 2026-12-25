@@ -1,7 +1,7 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   Реалистичная зимняя трасса с текстурами коры/хвои/льда, вешками со
-   светоотражателями, морозным небом -34°, ровным вращением руля AMG и 3D-руками.
+   Рабочее вращение штатного руля AMG, руки в перчатках на ободе руля,
+   контрастная зимняя дорога с колеёй, живые боковое и салонное зеркала.
    ========================================================================== */
 
 (() => {
@@ -63,7 +63,7 @@
 
   const scene = new THREE.Scene();
 
-  // --- ПРОЦЕДУРНОЕ ЗИМНЕЕ НЕБО С МОРОЗНЫМИ ОБЛАКАМИ (-34°) ---
+  // --- ЗИМНЕЕ НЕБО (-34°) ---
   function createWinterSkyTexture(isNight) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 256;
@@ -74,22 +74,21 @@
       grad.addColorStop(0.55, '#0b162c');
       grad.addColorStop(1, '#162642');
     } else {
-      grad.addColorStop(0, '#6a8caf');
-      grad.addColorStop(0.45, '#9cb6cf');
-      grad.addColorStop(0.82, '#cad9e6');
-      grad.addColorStop(1, '#dce7f0');
+      grad.addColorStop(0, '#5e82a8');
+      grad.addColorStop(0.48, '#93b0cc');
+      grad.addColorStop(0.84, '#c4d5e4');
+      grad.addColorStop(1, '#d8e4ef');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
 
-    // Перистые морозные облака
     for (let i = 0; i < 45; i++) {
       const x = Math.random() * 512;
       const y = 30 + Math.random() * 140;
       const w = 60 + Math.random() * 140;
       const h = 10 + Math.random() * 22;
       const g = ctx.createRadialGradient(x, y, 2, x, y, w * 0.5);
-      g.addColorStop(0, isNight ? 'rgba(30,48,80,0.22)' : 'rgba(255,255,255,0.32)');
+      g.addColorStop(0, isNight ? 'rgba(30,48,80,0.22)' : 'rgba(255,255,255,0.34)');
       g.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = g;
       ctx.fillRect(x - w * 0.5, y - h, w, h * 2);
@@ -101,67 +100,72 @@
   const skyNightTex = createWinterSkyTexture(true);
   scene.background = skyDayTex;
 
-  const fogColorDay = new THREE.Color(0xcbd9e6);
+  const fogColorDay = new THREE.Color(0xc4d5e4);
   const fogColorNight = new THREE.Color(0x070d18);
-  scene.fog = new THREE.FogExp2(0xcbd9e6, 0.0085);
+  scene.fog = new THREE.FogExp2(0xc4d5e4, 0.0085);
 
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.04, 260);
   camera.rotation.order = 'YXZ';
 
   // --- ОСВЕЩЕНИЕ ---
-  const hemiLight = new THREE.HemisphereLight(0xf0f6fc, 0x768fa8, 1.25);
+  const hemiLight = new THREE.HemisphereLight(0xf2f7fc, 0x6b849e, 1.25);
   scene.add(hemiLight);
 
   const dirLight = new THREE.DirectionalLight(0xfff7eb, 1.2);
   dirLight.position.set(28, 42, 15);
   scene.add(dirLight);
 
-  const cabinLight = new THREE.PointLight(0xe6f0ff, 1.1, 2.4);
+  const cabinLight = new THREE.PointLight(0xe6f0ff, 1.15, 2.5);
   cabinLight.position.set(-0.15, 1.28, -0.35);
 
-  const headlightLeft = new THREE.SpotLight(0xe0f2fe, 0, 120, Math.PI / 4.2, 0.4, 0.9);
-  const headlightRight = new THREE.SpotLight(0xe0f2fe, 0, 120, Math.PI / 4.2, 0.4, 0.9);
+  const headlightLeft = new THREE.SpotLight(0xe0f2fe, 0, 125, Math.PI / 4.0, 0.4, 0.85);
+  const headlightRight = new THREE.SpotLight(0xe0f2fe, 0, 125, Math.PI / 4.0, 0.4, 0.85);
   headlightLeft.position.set(-0.68, 0.72, -1.9);
   headlightRight.position.set(0.68, 0.72, -1.9);
   headlightLeft.target.position.set(-0.9, -0.2, -28);
   headlightRight.target.position.set(0.9, -0.2, -28);
 
-  // --- ФОТОРЕАЛИСТИЧНАЯ ТЕКСТУРА ЗИМНЕЙ ДОРОГИ, ЛЕДЯНОЙ КОЛЕИ И ХВОИ ---
+  // --- КОНТРАСТНАЯ ТЕКСТУРА ЗИМНЕЙ ДОРОГИ ---
   function createSnowRoadTexture() {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
 
-    ctx.fillStyle = '#dde7f0';
+    ctx.fillStyle = '#f2f7fc';
     ctx.fillRect(0, 0, 512, 512);
 
-    // Зернистость снега и тени от ветра
-    for (let i = 0; i < 18000; i++) {
+    const roadGrad = ctx.createLinearGradient(85, 0, 427, 0);
+    roadGrad.addColorStop(0.0, '#dce6f0');
+    roadGrad.addColorStop(0.08, '#9db2c7');
+    roadGrad.addColorStop(0.5, '#89a0b8');
+    roadGrad.addColorStop(0.92, '#9db2c7');
+    roadGrad.addColorStop(1.0, '#dce6f0');
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(85, 0, 342, 512);
+
+    for (let i = 0; i < 16000; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
-      ctx.fillStyle = Math.random() > 0.48 ? 'rgba(255, 255, 255, 0.65)' : 'rgba(125, 154, 185, 0.34)';
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255, 255, 255, 0.45)' : 'rgba(52, 74, 98, 0.35)';
       ctx.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 2);
     }
 
-    // Две раскатанные ледяные колеи с тёмным льдом и следами шипов
     const drawRut = (cx) => {
-      const grad = ctx.createLinearGradient(cx - 54, 0, cx + 54, 0);
-      grad.addColorStop(0, 'rgba(115, 145, 178, 0)');
-      grad.addColorStop(0.24, 'rgba(92, 126, 165, 0.65)');
-      grad.addColorStop(0.5, 'rgba(65, 102, 144, 0.88)');
-      grad.addColorStop(0.76, 'rgba(92, 126, 165, 0.65)');
-      grad.addColorStop(1, 'rgba(115, 145, 178, 0)');
+      const grad = ctx.createLinearGradient(cx - 46, 0, cx + 46, 0);
+      grad.addColorStop(0, 'rgba(55, 78, 105, 0)');
+      grad.addColorStop(0.25, 'rgba(46, 68, 94, 0.72)');
+      grad.addColorStop(0.5, 'rgba(34, 54, 78, 0.92)');
+      grad.addColorStop(0.75, 'rgba(46, 68, 94, 0.72)');
+      grad.addColorStop(1, 'rgba(55, 78, 105, 0)');
       ctx.fillStyle = grad;
-      ctx.fillRect(cx - 54, 0, 108, 512);
-
-      ctx.fillStyle = 'rgba(48, 78, 114, 0.42)';
-      for (let y = 0; y < 512; y += 6) {
-        ctx.fillRect(cx - 20 + (Math.random() - 0.5) * 16, y, 3, 4);
-        ctx.fillRect(cx + 20 + (Math.random() - 0.5) * 16, y, 3, 4);
-      }
+      ctx.fillRect(cx - 46, 0, 92, 512);
     };
-    drawRut(192);
-    drawRut(320);
+    drawRut(195);
+    drawRut(317);
+
+    ctx.fillStyle = 'rgba(65, 88, 115, 0.55)';
+    ctx.fillRect(82, 0, 10, 512);
+    ctx.fillRect(420, 0, 10, 512);
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -176,14 +180,13 @@
     ctx.fillStyle = '#0e2418';
     ctx.fillRect(0, 0, 256, 256);
 
-    // Иголки хвои и иней
     for (let i = 0; i < 4500; i++) {
       const x = Math.random() * 256;
       const y = Math.random() * 256;
       const r = Math.random();
       if (r < 0.45) ctx.fillStyle = '#143322';
       else if (r < 0.8) ctx.fillStyle = '#091a11';
-      else ctx.fillStyle = 'rgba(225, 238, 248, 0.55)'; // иней на ветках
+      else ctx.fillStyle = 'rgba(225, 238, 248, 0.55)';
       ctx.fillRect(x, y, 2, 6);
     }
     const tex = new THREE.CanvasTexture(c);
@@ -209,7 +212,7 @@
   const pineTex = createPineFoliageTexture();
   const snowflakeTex = createSnowflakeTexture();
 
-  // --- ТРАССА С ВЫСОКИМИ РЕЛЬЕФНЫМИ СУГРОБАМИ (-34° RALLY) ---
+  // --- ТРАССА С ВЫСОКИМИ СУГРОБАМИ ---
   const ROAD_SEGMENTS = 440;
   const SEG_LEN = 3.5;
 
@@ -230,22 +233,22 @@
   const colors = [];
 
   const halfRoad = 5.4;
-  const ridgeEdge = 7.4;
+  const ridgeEdge = 7.2;
   const farBank = 34.0;
 
   for (let i = 0; i <= ROAD_SEGMENTS; i++) {
     const z = 40 - i * SEG_LEN;
     const cx = getRoadX(z);
-    const driftWaveL = 1.1 + Math.sin(i * 0.35) * 0.28 + Math.cos(i * 0.8) * 0.14;
-    const driftWaveR = 1.1 + Math.cos(i * 0.32) * 0.28 + Math.sin(i * 0.75) * 0.14;
+    const driftWaveL = 1.15 + Math.sin(i * 0.35) * 0.25;
+    const driftWaveR = 1.15 + Math.cos(i * 0.32) * 0.25;
 
     const row = [
-      { x: cx - farBank,   y: 1.55,       u: 0.0,  c: [0.85, 0.91, 0.97] },
+      { x: cx - farBank,   y: 1.55,       u: 0.0,  c: [0.86, 0.92, 0.98] },
       { x: cx - ridgeEdge, y: driftWaveL, u: 0.14, c: [0.98, 0.99, 1.0]  },
-      { x: cx - halfRoad,  y: 0.0,        u: 0.22, c: [0.90, 0.95, 0.99] },
-      { x: cx + halfRoad,  y: 0.0,        u: 0.78, c: [0.90, 0.95, 0.99] },
+      { x: cx - halfRoad,  y: 0.0,        u: 0.17, c: [0.88, 0.93, 0.98] },
+      { x: cx + halfRoad,  y: 0.0,        u: 0.83, c: [0.88, 0.93, 0.98] },
       { x: cx + ridgeEdge, y: driftWaveR, u: 0.86, c: [0.98, 0.99, 1.0]  },
-      { x: cx + farBank,   y: 1.55,       u: 1.0,  c: [0.85, 0.91, 0.97] }
+      { x: cx + farBank,   y: 1.55,       u: 1.0,  c: [0.86, 0.92, 0.98] }
     ];
 
     for (const p of row) {
@@ -274,26 +277,26 @@
   const roadMat = new THREE.MeshStandardMaterial({
     map: roadTex,
     vertexColors: true,
-    roughness: 0.82,
-    metalness: 0.03
+    roughness: 0.78,
+    metalness: 0.05
   });
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
   scene.add(roadMesh);
 
-  // --- РАЛЛИЙНЫЕ ДОРОЖНЫЕ ВЕШКИ СО СВЕТООТРАЖАТЕЛЯМИ ВДОЛЬ СУГРОБОВ ---
-  const MARKER_COUNT = 110;
+  // --- РАЛЛИЙНЫЕ ВЕШКИ СО СВЕТООТРАЖАТЕЛЯМИ ---
+  const MARKER_COUNT = 120;
   const markerPoleInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.035, 0.035, 1.35, 6),
-    new THREE.MeshBasicMaterial({ color: 0xe65100 }),
+    new THREE.CylinderGeometry(0.04, 0.04, 1.35, 6),
+    new THREE.MeshBasicMaterial({ color: 0xff5500 }),
     MARKER_COUNT
   );
   const markerReflInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.04, 0.04, 0.22, 6),
+    new THREE.CylinderGeometry(0.045, 0.045, 0.24, 6),
     new THREE.MeshBasicMaterial({ color: 0xffffff }),
     MARKER_COUNT
   );
 
-  // --- РЕАЛИСТИЧНЫЕ ЗАСНЕЖЕННЫЕ ЕЛИ С ТЕКСТУРОЙ ХВОИ И ИНЕЯ ---
+  // --- ЗАСНЕЖЕННЫЕ ЕЛИ ---
   const TREE_COUNT = 520;
   const trunkInst = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.14, 0.28, 2.2, 6),
@@ -319,17 +322,17 @@
   const dummy = new THREE.Object3D();
 
   for (let i = 0; i < MARKER_COUNT; i++) {
-    const z = 25 - i * 13.5;
+    const z = 25 - i * 12.0;
     const roadCenter = getRoadX(z);
     const side = i % 2 === 0 ? -1 : 1;
-    const x = roadCenter + side * 6.35;
+    const x = roadCenter + side * 5.65;
     dummy.scale.set(1, 1, 1);
     dummy.rotation.set(0, 0, 0);
-    dummy.position.set(x, 0.85, z);
+    dummy.position.set(x, 0.72, z);
     dummy.updateMatrix();
     markerPoleInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(x, 1.32, z);
+    dummy.position.set(x, 1.22, z);
     dummy.updateMatrix();
     markerReflInst.setMatrixAt(i, dummy.matrix);
   }
@@ -424,13 +427,22 @@
   let rpmArrowNode = null;
   let handsModel = null;
 
-  // Узел рулевой колонки для идеально ровного вращения руля в своей плоскости
+  // Узел рулевой колонки для ровного вращения руля E63
   const wheelColumnPivot = new THREE.Group();
   const wheelSpinGroup = new THREE.Group();
   wheelColumnPivot.add(wheelSpinGroup);
   carGroup.add(wheelColumnPivot);
 
   const wheelCenter = new THREE.Vector3(-0.37, 0.84, -0.52);
+
+  // Живые зеркала (WebGLRenderTarget)
+  const mirrorRT = new THREE.WebGLRenderTarget(256, 128, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter
+  });
+  const mirrorCam = new THREE.PerspectiveCamera(62, 2.0, 0.4, 140);
+  mirrorCam.rotation.order = 'YXZ';
+  const mirrorMeshes = [];
 
   // Кости скелета рук из fps_arms.glb
   const handBones = {
@@ -503,24 +515,38 @@
       carGroup.add(wrapper);
       carGroup.updateMatrixWorld(true);
 
-      const steeringMeshes = [];
+      const steeringSet = new Set();
 
+      // Ищем узел руля по всей иерархии (включая родительские группы!) и зеркала
       e63Model.traverse((obj) => {
         if (obj.isMesh) {
           obj.frustumCulled = false;
           if (obj.material) {
             obj.material.side = THREE.DoubleSide;
           }
-          const n = (obj.name || '').toLowerCase();
-          if (n.includes('steer_hr') || n.includes('steering') || n.includes('volant')) {
-            steeringMeshes.push(obj);
-          }
         }
-        const objName = (obj.name || '').toLowerCase();
-        if (!rpmArrowNode && objName.includes('arrow_rpm')) {
+
+        const n = (obj.name || '').toLowerCase();
+        const matName = (obj.material && obj.material.name ? obj.material.name : '').toLowerCase();
+
+        if (n.includes('steer_hr') || n.includes('steering') || n.includes('volant')) {
+          obj.traverse((child) => {
+            if (child.isMesh) steeringSet.add(child);
+          });
+        }
+
+        if (!rpmArrowNode && n.includes('arrow_rpm')) {
           rpmArrowNode = obj;
         }
+
+        // Подключаем живое отражение к зеркальным поверхностям (кроме корпуса зеркала)
+        if (obj.isMesh && (n.includes('mirror') || matName.includes('mirror')) && !n.includes('housing') && !n.includes('cover')) {
+          mirrorMeshes.push(obj);
+          obj.material = new THREE.MeshBasicMaterial({ map: mirrorRT.texture });
+        }
       });
+
+      const steeringMeshes = Array.from(steeringSet);
 
       if (steeringMeshes.length > 0) {
         const wBox = new THREE.Box3();
@@ -537,17 +563,6 @@
         steeringMeshes.forEach((mesh) => {
           wheelSpinGroup.attach(mesh);
         });
-
-        state.seatX = Number(wheelCenter.x.toFixed(2));
-        state.seatY = Number((wheelCenter.y + 0.24).toFixed(2));
-        state.seatZ = Number((wheelCenter.z + 0.34).toFixed(2));
-
-        const sx = document.getElementById('seatX');
-        const sy = document.getElementById('seatY');
-        const sz = document.getElementById('seatZ');
-        if (sx) sx.value = state.seatX;
-        if (sy) sy.value = state.seatY;
-        if (sz) sz.value = state.seatZ;
       }
 
       state.e63Loaded = true;
@@ -577,7 +592,7 @@
       hBox.getSize(hSize);
       const hMax = Math.max(hSize.x, hSize.y, hSize.z);
       if (hMax > 0) {
-        handsModel.scale.setScalar(0.56 / hMax);
+        handsModel.scale.setScalar(0.55 / hMax);
       }
 
       handsModel.traverse((obj) => {
@@ -600,22 +615,29 @@
         }
       });
 
+      // Сжимаем пальцы в хват и разворачиваем кисти перчатками вверх, ладонями к рулю
       handBones.leftFingers.forEach((bone) => {
-        bone.rotation.z = -0.75;
+        bone.rotation.z = -0.82;
       });
       handBones.rightFingers.forEach((bone) => {
-        bone.rotation.z = 0.75;
+        bone.rotation.z = 0.82;
       });
+      if (handBones.L_arm) {
+        handBones.L_arm.rotation.x = 0.25;
+      }
+      if (handBones.R_arm) {
+        handBones.R_arm.rotation.x = 0.25;
+      }
       if (handBones.L_wrist) {
-        handBones.L_wrist.rotation.z = -0.7;
-        handBones.L_wrist.rotation.y = 0.35;
+        handBones.L_wrist.rotation.z = -0.85;
+        handBones.L_wrist.rotation.y = 0.4;
       }
       if (handBones.R_wrist) {
-        handBones.R_wrist.rotation.z = 0.7;
-        handBones.R_wrist.rotation.y = -0.35;
+        handBones.R_wrist.rotation.z = 0.85;
+        handBones.R_wrist.rotation.y = -0.4;
       }
 
-      handsModel.rotation.set(0.18, Math.PI, 0);
+      handsModel.rotation.set(0.24, Math.PI, 0);
       carGroup.add(handsModel);
 
       state.handsLoaded = true;
@@ -767,7 +789,7 @@
       scene.fog.density = 0.0085;
       hemiLight.intensity = 1.25;
       dirLight.intensity = 1.2;
-      cabinLight.intensity = 1.1;
+      cabinLight.intensity = 1.15;
       headlightLeft.intensity = 0;
       headlightRight.intensity = 0;
     }
@@ -813,7 +835,7 @@
     state.soundEnabled = val === 'on';
   });
 
-  // --- ФИЗИКА (ВПЕРЁД + ЗАДНИЙ ХОД R), ВРАЩЕНИЕ РУЛЯ И 3D-РУКИ ---
+  // --- ФИЗИКА (ВПЕРЁД + ЗАДНИЙ ХОД R), РУЛЬ И РУКИ НА ОБОДЕ ---
   const camLocalOffset = new THREE.Vector3();
   const camWorldPos = new THREE.Vector3();
 
@@ -900,9 +922,9 @@
 
     const roadCenter = getRoadX(state.z);
     const offset = state.x - roadCenter;
-    if (Math.abs(offset) > 5.6) {
+    if (Math.abs(offset) > 5.5) {
       const sign = Math.sign(offset);
-      state.x = roadCenter + sign * 5.6;
+      state.x = roadCenter + sign * 5.5;
       state.speed *= 0.96;
       state.heading += -sign * 0.65 * dt;
     }
@@ -923,7 +945,7 @@
     carGroup.rotation.z = -state.steer * (Math.abs(state.speed) / maxSpeed) * 0.035;
     carGroup.rotation.x = (state.brake * 0.015) - (state.throttle * 0.01);
 
-    // 1. Вращаем руль строго вокруг оси рулевой колонки
+    // 1. Вращаем руль E63 строго вокруг оси рулевой колонки
     wheelSpinGroup.rotation.z = state.steerVisual * 2.2;
 
     // 2. Стрелка тахометра E63
@@ -932,28 +954,28 @@
       rpmArrowNode.rotation.z = -rpmNorm * 3.8;
     }
 
-    // 3. 3D-руки на ободе руля и перехват на центральный тоннель при ручнике
+    // 3. 3D-руки на ободе руля (9 и 3 часа) и перехват на тоннель при ручнике
     const targetHbAnim = controls.handbrake ? 1 : 0;
     state.handbrakeAnim += (targetHbAnim - state.handbrakeAnim) * Math.min(1, dt * 15);
 
     if (handsModel) {
       handsModel.position.set(
         wheelCenter.x,
-        wheelCenter.y - 0.11,
-        wheelCenter.z + 0.17
+        wheelCenter.y - 0.03,
+        wheelCenter.z + 0.14
       );
       handsModel.rotation.set(
-        0.18,
+        0.24,
         Math.PI,
-        -state.steerVisual * 0.45 * (1 - state.handbrakeAnim * 0.5)
+        -state.steerVisual * 0.65 * (1 - state.handbrakeAnim * 0.5)
       );
 
       if (handBones.L_arm) {
-        handBones.L_arm.rotation.z = state.steerVisual * 0.35;
+        handBones.L_arm.rotation.z = state.steerVisual * 0.4;
       }
       if (handBones.R_arm) {
-        handBones.R_arm.rotation.z = state.steerVisual * 0.35 * (1 - state.handbrakeAnim) - 0.52 * state.handbrakeAnim;
-        handBones.R_arm.rotation.x = -0.35 * state.handbrakeAnim;
+        handBones.R_arm.rotation.z = state.steerVisual * 0.4 * (1 - state.handbrakeAnim) - 0.52 * state.handbrakeAnim;
+        handBones.R_arm.rotation.x = 0.25 * (1 - state.handbrakeAnim) - 0.35 * state.handbrakeAnim;
         handBones.R_arm.rotation.y = 0.32 * state.handbrakeAnim;
       }
       if (handBones.R_elbow) {
@@ -982,14 +1004,14 @@
       updateSnowLayer(snowFar, 3.2, 0.55, 58);
     }
 
-    // 5. Камера водителя
+    // 5. Камера водителя (с использованием ваших настроек seatX, seatY, seatZ)
     const shake = (Math.abs(state.speed) / maxSpeed) * 0.003 * Math.sin(state.elapsedTime * 48);
     camLocalOffset.set(state.seatX, state.seatY + shake, state.seatZ);
     camWorldPos.copy(camLocalOffset).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading);
     camera.position.set(state.x + camWorldPos.x, camWorldPos.y, state.z + camWorldPos.z);
 
     camera.rotation.y = state.heading - state.driftAngle * 0.28;
-    camera.rotation.x = -0.09;
+    camera.rotation.x = -0.10;
     camera.rotation.z = -state.steer * (Math.abs(state.speed) / maxSpeed) * 0.025;
 
     // Штурманские подсказки
@@ -1022,6 +1044,7 @@
   let lastTime = performance.now();
   let frameCount = 0;
   let fpsTimer = 0;
+  let mirrorToggle = 0;
 
   const distEl = document.getElementById('distVal');
   const timeEl = document.getElementById('timeVal');
@@ -1061,6 +1084,20 @@
       camLocalOffset.set(state.seatX, state.seatY, state.seatZ);
       camWorldPos.copy(camLocalOffset).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading);
       camera.position.set(state.x + camWorldPos.x, camWorldPos.y, state.z + camWorldPos.z);
+    }
+
+    // Рендер живых зеркал (бокового и салонного) через кадр для сохранения 55-60 FPS
+    if (mirrorMeshes.length > 0) {
+      mirrorToggle = (mirrorToggle + 1) % 2;
+      if (mirrorToggle === 0) {
+        mirrorCam.position.set(state.x - 0.85, 1.05, state.z - 0.25);
+        mirrorCam.rotation.set(0.02, state.heading + Math.PI - 0.14, 0);
+        carGroup.visible = false;
+        renderer.setRenderTarget(mirrorRT);
+        renderer.render(scene, mirrorCam);
+        renderer.setRenderTarget(null);
+        carGroup.visible = true;
+      }
     }
 
     renderer.render(scene, camera);
