@@ -1,7 +1,7 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   Рабочее вращение штатного руля AMG, руки в перчатках на ободе руля,
-   контрастная зимняя дорога с колеёй, живые боковое и салонное зеркала.
+   Настройка положения рук у руля + 5 пресетов графики (Минимум / Среднее /
+   Высокое / Максимум / Ультра высокие), вращение руля AMG и живые зеркала.
    ========================================================================== */
 
 (() => {
@@ -19,6 +19,11 @@
     seatX: -0.37,
     seatY: 1.09,
     seatZ: -0.22,
+
+    // Смещение рук у руля (настраивается ползунками в меню)
+    handX: 0.0,
+    handY: 0.0,
+    handZ: 0.0,
 
     // Физика авто
     speed: 0,
@@ -52,7 +57,7 @@
   const canvas = document.getElementById('gameCanvas');
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: false,
+    antialias: true,
     powerPreference: 'high-performance'
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -436,13 +441,14 @@
   const wheelCenter = new THREE.Vector3(-0.37, 0.84, -0.52);
 
   // Живые зеркала (WebGLRenderTarget)
-  const mirrorRT = new THREE.WebGLRenderTarget(256, 128, {
+  let mirrorRT = new THREE.WebGLRenderTarget(256, 128, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter
   });
   const mirrorCam = new THREE.PerspectiveCamera(62, 2.0, 0.4, 140);
   mirrorCam.rotation.order = 'YXZ';
   const mirrorMeshes = [];
+  let mirrorInterval = 2; // интервал обновления зеркал в зависимости от графики
 
   // Кости скелета рук из fps_arms.glb
   const handBones = {
@@ -517,7 +523,6 @@
 
       const steeringSet = new Set();
 
-      // Ищем узел руля по всей иерархии (включая родительские группы!) и зеркала
       e63Model.traverse((obj) => {
         if (obj.isMesh) {
           obj.frustumCulled = false;
@@ -539,7 +544,6 @@
           rpmArrowNode = obj;
         }
 
-        // Подключаем живое отражение к зеркальным поверхностям (кроме корпуса зеркала)
         if (obj.isMesh && (n.includes('mirror') || matName.includes('mirror')) && !n.includes('housing') && !n.includes('cover')) {
           mirrorMeshes.push(obj);
           obj.material = new THREE.MeshBasicMaterial({ map: mirrorRT.texture });
@@ -615,7 +619,6 @@
         }
       });
 
-      // Сжимаем пальцы в хват и разворачиваем кисти перчатками вверх, ладонями к рулю
       handBones.leftFingers.forEach((bone) => {
         bone.rotation.z = -0.82;
       });
@@ -740,7 +743,7 @@
     turboGain.gain.setTargetAtTime(state.throttle * rpmNorm * 0.025, audioCtx.currentTime, 0.08);
   }
 
-  // --- УПРАВЛЕНИЕ ---
+  // --- УПРАВЛЕНИЕ И ПРЕСЕТЫ ГРАФИКИ ---
   function bindHoldButton(id, key) {
     const el = document.getElementById(id);
     const setActive = (val) => {
@@ -762,13 +765,54 @@
   bindHoldButton('btnBrake', 'brake');
   bindHoldButton('btnHandbrake', 'handbrake');
 
-  ['seatX', 'seatY', 'seatZ'].forEach((id) => {
+  ['seatX', 'seatY', 'seatZ', 'handX', 'handY', 'handZ'].forEach((id) => {
     const slider = document.getElementById(id);
     if (!slider) return;
     slider.addEventListener('input', () => {
       state[id] = parseFloat(slider.value);
     });
   });
+
+  function applyGraphicsPreset(preset) {
+    state.gfx = preset;
+    const dpr = window.devicePixelRatio || 1;
+    if (preset === 'min') {
+      renderer.setPixelRatio(0.85);
+      camera.far = 140;
+      mirrorInterval = 0; // отключаем рендер зеркал для максимального FPS
+      snowNear.visible = false;
+      snowFar.visible = state.snowHeavy;
+    } else if (preset === 'med') {
+      renderer.setPixelRatio(1.1);
+      camera.far = 190;
+      mirrorInterval = 3;
+      mirrorRT.setSize(192, 96);
+      snowNear.visible = state.snowHeavy;
+      snowFar.visible = false;
+    } else if (preset === 'high') {
+      renderer.setPixelRatio(Math.min(dpr, 1.75));
+      camera.far = 260;
+      mirrorInterval = 2;
+      mirrorRT.setSize(256, 128);
+      snowNear.visible = state.snowHeavy;
+      snowFar.visible = state.snowHeavy;
+    } else if (preset === 'max') {
+      renderer.setPixelRatio(Math.min(dpr, 2.25));
+      camera.far = 320;
+      mirrorInterval = 1;
+      mirrorRT.setSize(384, 192);
+      snowNear.visible = state.snowHeavy;
+      snowFar.visible = state.snowHeavy;
+    } else if (preset === 'ultra') {
+      renderer.setPixelRatio(Math.min(dpr, 3.0));
+      camera.far = 400;
+      mirrorInterval = 1;
+      mirrorRT.setSize(512, 256);
+      snowNear.visible = state.snowHeavy;
+      snowFar.visible = state.snowHeavy;
+    }
+    camera.updateProjectionMatrix();
+  }
 
   document.getElementById('btnDayNight').addEventListener('click', () => {
     state.isNight = !state.isNight;
@@ -797,8 +841,7 @@
 
   document.getElementById('btnWeather').addEventListener('click', () => {
     state.snowHeavy = !state.snowHeavy;
-    snowNear.visible = state.snowHeavy;
-    snowFar.visible = state.snowHeavy;
+    applyGraphicsPreset(state.gfx);
   });
 
   const menuModal = document.getElementById('menuModal');
@@ -827,8 +870,7 @@
   }
 
   setupSegGroup('gfxGroup', (val) => {
-    state.gfx = val;
-    renderer.setPixelRatio(val === 'ultra' ? Math.min(window.devicePixelRatio || 1, 2.5) : Math.min(window.devicePixelRatio || 1, 1.5));
+    applyGraphicsPreset(val);
   });
 
   setupSegGroup('soundGroup', (val) => {
@@ -954,15 +996,15 @@
       rpmArrowNode.rotation.z = -rpmNorm * 3.8;
     }
 
-    // 3. 3D-руки на ободе руля (9 и 3 часа) и перехват на тоннель при ручнике
+    // 3. 3D-руки на ободе руля (с учётом пользовательских ползунков handX, handY, handZ)
     const targetHbAnim = controls.handbrake ? 1 : 0;
     state.handbrakeAnim += (targetHbAnim - state.handbrakeAnim) * Math.min(1, dt * 15);
 
     if (handsModel) {
       handsModel.position.set(
-        wheelCenter.x,
-        wheelCenter.y - 0.03,
-        wheelCenter.z + 0.14
+        wheelCenter.x + state.handX,
+        wheelCenter.y - 0.03 + state.handY,
+        wheelCenter.z + 0.14 + state.handZ
       );
       handsModel.rotation.set(
         0.24,
@@ -986,6 +1028,7 @@
     // 4. Снегопад
     if (state.snowHeavy) {
       const updateSnowLayer = (layer, fallSpeed, speedMult, maxZ) => {
+        if (!layer.visible) return;
         const posAttr = layer.geometry.attributes.position;
         const count = posAttr.count;
         for (let i = 0; i < count; i++) {
@@ -1004,7 +1047,7 @@
       updateSnowLayer(snowFar, 3.2, 0.55, 58);
     }
 
-    // 5. Камера водителя (с использованием ваших настроек seatX, seatY, seatZ)
+    // 5. Камера водителя
     const shake = (Math.abs(state.speed) / maxSpeed) * 0.003 * Math.sin(state.elapsedTime * 48);
     camLocalOffset.set(state.seatX, state.seatY + shake, state.seatZ);
     camWorldPos.copy(camLocalOffset).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading);
@@ -1081,14 +1124,23 @@
       speedEl.textContent = Math.round(Math.abs(state.speed) * 3.6);
       gearEl.textContent = state.gear;
     } else {
+      // В меню паузы сразу обновляем позицию камеры и рук в реальном времени!
       camLocalOffset.set(state.seatX, state.seatY, state.seatZ);
       camWorldPos.copy(camLocalOffset).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading);
       camera.position.set(state.x + camWorldPos.x, camWorldPos.y, state.z + camWorldPos.z);
+
+      if (handsModel) {
+        handsModel.position.set(
+          wheelCenter.x + state.handX,
+          wheelCenter.y - 0.03 + state.handY,
+          wheelCenter.z + 0.14 + state.handZ
+        );
+      }
     }
 
-    // Рендер живых зеркал (бокового и салонного) через кадр для сохранения 55-60 FPS
-    if (mirrorMeshes.length > 0) {
-      mirrorToggle = (mirrorToggle + 1) % 2;
+    // Рендер живых зеркал в зависимости от выбранного качества графики
+    if (mirrorMeshes.length > 0 && mirrorInterval > 0) {
+      mirrorToggle = (mirrorToggle + 1) % mirrorInterval;
       if (mirrorToggle === 0) {
         mirrorCam.position.set(state.x - 0.85, 1.05, state.z - 0.25);
         mirrorCam.rotation.set(0.02, state.heading + Math.PI - 0.14, 0);
@@ -1109,6 +1161,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  applyGraphicsPreset('high');
   updatePhysics(0.016);
   requestAnimationFrame(animate);
 })();
