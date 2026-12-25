@@ -1,28 +1,69 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   Заводской салон E63, накатанная ледяная колея, высокие сугробы по бокам
-   (с вязкостью при застревании), живые хвойные деревья и кнопка Рестарт.
+   Автосохранение настроек камеры и графики (localStorage), главное меню,
+   контрастная накатанная ледяная колея, сугробы и кнопка Рестарт.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const state = {
-    started: true,
-    paused: false,
-    drawerOpen: false,
-    isNight: false,
-    snowHeavy: true,
-    showFps: true,
-    gfx: 'high',
-    soundEnabled: true,
+  const STORAGE_KEY = 'minus34_rally_settings_v1';
 
-    // Посадка и вид водителя Mercedes-AMG E63
+  const defaultSettings = {
     seatX: -0.37,
     seatY: 1.09,
     seatZ: -0.22,
     camFov: 66,
     camPitch: -0.10,
+    gfx: 'high',
+    showFps: true,
+    soundEnabled: true
+  };
+
+  function loadSavedSettings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { ...defaultSettings };
+      return { ...defaultSettings, ...JSON.parse(raw) };
+    } catch (e) {
+      return { ...defaultSettings };
+    }
+  }
+
+  function saveSettings() {
+    try {
+      const toSave = {
+        seatX: state.seatX,
+        seatY: state.seatY,
+        seatZ: state.seatZ,
+        camFov: state.camFov,
+        camPitch: state.camPitch,
+        gfx: state.gfx,
+        showFps: state.showFps,
+        soundEnabled: state.soundEnabled
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    } catch (e) {}
+  }
+
+  const saved = loadSavedSettings();
+
+  const state = {
+    started: false,
+    paused: true,
+    drawerOpen: false,
+    isNight: false,
+    snowHeavy: true,
+    showFps: saved.showFps,
+    gfx: saved.gfx,
+    soundEnabled: saved.soundEnabled,
+
+    // Посадка и вид водителя Mercedes-AMG E63 (восстанавливаются из памяти)
+    seatX: saved.seatX,
+    seatY: saved.seatY,
+    seatZ: saved.seatZ,
+    camFov: saved.camFov,
+    camPitch: saved.camPitch,
 
     // Физика авто
     speed: 0,
@@ -78,10 +119,10 @@
       grad.addColorStop(0.55, '#081224');
       grad.addColorStop(1, '#112038');
     } else {
-      grad.addColorStop(0, '#5c7c9e');
-      grad.addColorStop(0.45, '#8faac4');
-      grad.addColorStop(0.82, '#c0d1e0');
-      grad.addColorStop(1, '#d6e2ed');
+      grad.addColorStop(0, '#56789c');
+      grad.addColorStop(0.45, '#89a6c2');
+      grad.addColorStop(0.82, '#bccfe0');
+      grad.addColorStop(1, '#d4e1ed');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
@@ -104,9 +145,9 @@
   const skyNightTex = createWinterSkyTexture(true);
   scene.background = skyDayTex;
 
-  const fogColorDay = new THREE.Color(0xc5d5e3);
+  const fogColorDay = new THREE.Color(0xc2d3e2);
   const fogColorNight = new THREE.Color(0x060b14);
-  scene.fog = new THREE.FogExp2(0xc5d5e3, 0.0115);
+  scene.fog = new THREE.FogExp2(0xc2d3e2, 0.011);
 
   const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.04, 240);
   camera.rotation.order = 'YXZ';
@@ -129,7 +170,7 @@
   headlightLeft.target.position.set(-0.9, -0.2, -28);
   headlightRight.target.position.set(0.9, -0.2, -28);
 
-  // --- НАКАТАННАЯ КОЛЕЯ И СНЕЖНЫЙ РЕЛЬЕФ ---
+  // --- КОНТРАСТНАЯ ТЕКСТУРА НАКАТАННОЙ ДОРОГИ И БЕЛЫХ СУГРОБОВ ---
   function createRallyRoadTextures() {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
@@ -139,66 +180,71 @@
     bc.width = 512; bc.height = 512;
     const bctx = bc.getContext('2d');
 
-    ctx.fillStyle = '#edf4fb';
+    // Ослепительно-белый снег на сугробах по бокам
+    ctx.fillStyle = '#f6faff';
     ctx.fillRect(0, 0, 512, 512);
-    bctx.fillStyle = '#c8c8c8';
+    bctx.fillStyle = '#d0d0d0';
     bctx.fillRect(0, 0, 512, 512);
 
-    const roadGrad = ctx.createLinearGradient(80, 0, 432, 0);
-    roadGrad.addColorStop(0.0, '#e3edf7');
-    roadGrad.addColorStop(0.08, '#9eb2c7');
-    roadGrad.addColorStop(0.26, '#768ca3');
-    roadGrad.addColorStop(0.5, '#9bb0c6');
-    roadGrad.addColorStop(0.74, '#768ca3');
-    roadGrad.addColorStop(0.92, '#9eb2c7');
-    roadGrad.addColorStop(1.0, '#e3edf7');
+    // Чётко контрастное серо-синее полотно накатанного зимника
+    const roadGrad = ctx.createLinearGradient(74, 0, 438, 0);
+    roadGrad.addColorStop(0.0, '#dbe6f2');
+    roadGrad.addColorStop(0.06, '#6d8299');
+    roadGrad.addColorStop(0.26, '#4f647a');
+    roadGrad.addColorStop(0.5, '#7c91a8'); // снежный бруствер посередине дороги
+    roadGrad.addColorStop(0.74, '#4f647a');
+    roadGrad.addColorStop(0.94, '#6d8299');
+    roadGrad.addColorStop(1.0, '#dbe6f2');
     ctx.fillStyle = roadGrad;
-    ctx.fillRect(80, 0, 352, 512);
+    ctx.fillRect(74, 0, 364, 512);
 
-    for (let i = 0; i < 24000; i++) {
+    // Зернистый лёд, снежная крошка и следы протектора
+    for (let i = 0; i < 26000; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
       const sz = 1.5 + Math.random() * 3.0;
       const r = Math.random();
-      if (r > 0.5) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      if (r > 0.52) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
         bctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
       } else {
-        ctx.fillStyle = 'rgba(34, 52, 74, 0.38)';
-        bctx.fillStyle = 'rgba(35, 35, 35, 0.35)';
+        ctx.fillStyle = 'rgba(22, 34, 50, 0.42)';
+        bctx.fillStyle = 'rgba(30, 30, 30, 0.35)';
       }
       ctx.fillRect(x, y, sz, sz);
       bctx.fillRect(x, y, sz, sz);
     }
 
+    // Две тёмные, хорошо видимые ледяные колеи
     const drawIcyRut = (cx) => {
-      const grad = ctx.createLinearGradient(cx - 52, 0, cx + 52, 0);
-      grad.addColorStop(0, 'rgba(38, 56, 78, 0)');
-      grad.addColorStop(0.20, 'rgba(30, 48, 70, 0.82)');
-      grad.addColorStop(0.5, 'rgba(18, 32, 50, 0.96)');
-      grad.addColorStop(0.80, 'rgba(30, 48, 70, 0.82)');
-      grad.addColorStop(1, 'rgba(38, 56, 78, 0)');
+      const grad = ctx.createLinearGradient(cx - 56, 0, cx + 56, 0);
+      grad.addColorStop(0, 'rgba(28, 42, 60, 0)');
+      grad.addColorStop(0.20, 'rgba(24, 38, 56, 0.85)');
+      grad.addColorStop(0.5, 'rgba(14, 24, 38, 0.96)');
+      grad.addColorStop(0.80, 'rgba(24, 38, 56, 0.85)');
+      grad.addColorStop(1, 'rgba(28, 42, 60, 0)');
       ctx.fillStyle = grad;
-      ctx.fillRect(cx - 52, 0, 104, 512);
+      ctx.fillRect(cx - 56, 0, 112, 512);
 
-      const bgrad = bctx.createLinearGradient(cx - 52, 0, cx + 52, 0);
+      const bgrad = bctx.createLinearGradient(cx - 56, 0, cx + 56, 0);
       bgrad.addColorStop(0, 'rgba(128, 128, 128, 0)');
       bgrad.addColorStop(0.5, 'rgba(16, 16, 16, 0.85)');
       bgrad.addColorStop(1, 'rgba(128, 128, 128, 0)');
       bctx.fillStyle = bgrad;
-      bctx.fillRect(cx - 52, 0, 104, 512);
+      bctx.fillRect(cx - 56, 0, 112, 512);
 
-      for (let s = -34; s <= 34; s += 5) {
-        ctx.fillStyle = Math.abs(s) % 10 === 0 ? 'rgba(210, 230, 248, 0.24)' : 'rgba(14, 24, 38, 0.38)';
+      for (let s = -38; s <= 38; s += 5) {
+        ctx.fillStyle = Math.abs(s) % 10 === 0 ? 'rgba(195, 218, 240, 0.25)' : 'rgba(10, 18, 30, 0.42)';
         ctx.fillRect(cx + s, 0, 2, 512);
       }
     };
-    drawIcyRut(192);
-    drawIcyRut(320);
+    drawIcyRut(186);
+    drawIcyRut(326);
 
-    ctx.fillStyle = 'rgba(58, 78, 104, 0.55)';
-    ctx.fillRect(76, 0, 12, 512);
-    ctx.fillRect(424, 0, 12, 512);
+    // Контрастная тёмная кромка у подножия белых сугробов
+    ctx.fillStyle = 'rgba(38, 54, 76, 0.72)';
+    ctx.fillRect(70, 0, 12, 512);
+    ctx.fillRect(430, 0, 12, 512);
 
     const mapTex = new THREE.CanvasTexture(c);
     mapTex.wrapS = mapTex.wrapT = THREE.RepeatWrapping;
@@ -267,17 +313,17 @@
     const waveR = Math.cos(i * 0.31) * 0.28;
 
     const row = [
-      { x: cx - 44.0,          y: cy + 1.85,   u: 0.0,  c: [0.84, 0.90, 0.96] },
-      { x: cx - 7.3 + waveL,   y: cy + crestL, u: 0.10, c: [0.99, 1.0,  1.0]  },
-      { x: cx - 5.4 + waveL,   y: cy + 0.38,   u: 0.14, c: [0.93, 0.96, 0.99] },
-      { x: cx - 4.5,           y: cy + 0.04,   u: 0.17, c: [0.89, 0.94, 0.98] },
-      { x: cx - 1.55,          y: cy - 0.07,   u: 0.37, c: [0.82, 0.88, 0.95] },
-      { x: cx,                 y: cy + 0.05,   u: 0.50, c: [0.94, 0.97, 1.0]  },
-      { x: cx + 1.55,          y: cy - 0.07,   u: 0.63, c: [0.82, 0.88, 0.95] },
-      { x: cx + 4.5,           y: cy + 0.04,   u: 0.83, c: [0.89, 0.94, 0.98] },
-      { x: cx + 5.4 + waveR,   y: cy + 0.38,   u: 0.86, c: [0.93, 0.96, 0.99] },
-      { x: cx + 7.3 + waveR,   y: cy + crestR, u: 0.90, c: [0.99, 1.0,  1.0]  },
-      { x: cx + 44.0,          y: cy + 1.85,   u: 1.0,  c: [0.84, 0.90, 0.96] }
+      { x: cx - 44.0,          y: cy + 1.85,   u: 0.0,  c: [0.86, 0.92, 0.98] },
+      { x: cx - 7.8 + waveL,   y: cy + crestL, u: 0.10, c: [1.0,  1.0,  1.0]  },
+      { x: cx - 5.9 + waveL,   y: cy + 0.38,   u: 0.14, c: [0.95, 0.98, 1.0]  },
+      { x: cx - 5.0,           y: cy + 0.04,   u: 0.16, c: [0.85, 0.90, 0.96] },
+      { x: cx - 1.65,          y: cy - 0.06,   u: 0.36, c: [0.78, 0.85, 0.92] },
+      { x: cx,                 y: cy + 0.05,   u: 0.50, c: [0.92, 0.96, 1.0]  },
+      { x: cx + 1.65,          y: cy - 0.06,   u: 0.64, c: [0.78, 0.85, 0.92] },
+      { x: cx + 5.0,           y: cy + 0.04,   u: 0.84, c: [0.85, 0.90, 0.96] },
+      { x: cx + 5.9 + waveR,   y: cy + 0.38,   u: 0.86, c: [0.95, 0.98, 1.0]  },
+      { x: cx + 7.8 + waveR,   y: cy + crestR, u: 0.90, c: [1.0,  1.0,  1.0]  },
+      { x: cx + 44.0,          y: cy + 1.85,   u: 1.0,  c: [0.86, 0.92, 0.98] }
     ];
 
     for (const p of row) {
@@ -307,9 +353,9 @@
   const roadMat = new THREE.MeshStandardMaterial({
     map: roadTex,
     bumpMap: roadBumpTex,
-    bumpScale: 0.045,
+    bumpScale: 0.05,
     vertexColors: true,
-    roughness: 0.72,
+    roughness: 0.68,
     metalness: 0.06
   });
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
@@ -470,7 +516,7 @@
     const cx = getRoadX(z);
     const cy = getRoadY(z);
     const side = i % 2 === 0 ? -1 : 1;
-    const x = cx + side * 5.65;
+    const x = cx + side * 6.15;
     dummy.scale.set(1, 1, 1);
     dummy.rotation.set(0, 0, 0);
     dummy.position.set(x, cy + 0.85, z);
@@ -487,7 +533,7 @@
     const cx = getRoadX(z);
     const cy = getRoadY(z);
     const side = i % 2 === 0 ? -1 : 1;
-    const dist = 8.4 + Math.pow(Math.random(), 1.3) * 26;
+    const dist = 8.9 + Math.pow(Math.random(), 1.3) * 26;
     const s = 0.78 + Math.random() * 0.95;
 
     dummy.scale.set(s, s, s);
@@ -502,7 +548,7 @@
     const cx = getRoadX(z);
     const cy = getRoadY(z);
     const side = i % 2 === 0 ? 1 : -1;
-    const dist = 10.5 + Math.random() * 24;
+    const dist = 11.0 + Math.random() * 24;
     const s = 0.8 + Math.random() * 0.7;
 
     dummy.scale.set(s, s, s);
@@ -546,6 +592,7 @@
   carGroup.add(cabinLight, headlightLeft, headlightLeft.target, headlightRight, headlightRight.target);
 
   const modelStatusEl = document.getElementById('modelStatus');
+  const btnStartEl = document.getElementById('btnStart');
   const loader = new THREE.GLTFLoader();
 
   let e63Model = null;
@@ -674,15 +721,13 @@
       state.e63Loaded = true;
       if (modelStatusEl) {
         modelStatusEl.style.color = '#34d399';
-        modelStatusEl.textContent = 'Mercedes-AMG E63 загружен';
-      }
-      if (typeof showToast === 'function') {
-        showToast('Mercedes-AMG E63 готов к заезду!', true);
+        modelStatusEl.textContent = 'Mercedes-AMG E63 загружен и готов';
       }
     },
     () => {
-      if (typeof showToast === 'function') {
-        showToast('Файл машины не найден в www/', false);
+      if (modelStatusEl) {
+        modelStatusEl.style.color = '#f87171';
+        modelStatusEl.textContent = 'Ошибка: файл e63.glb не найден';
       }
     }
   );
@@ -781,7 +826,7 @@
     turboGain.gain.setTargetAtTime(state.throttle * rpmNorm * 0.025, audioCtx.currentTime, 0.08);
   }
 
-  // --- УПРАВЛЕНИЕ, ВКЛАДКА "НАСТРОИТЬ", РЕСТАРТ И ПРЕСЕТЫ ГРАФИКИ ---
+  // --- УПРАВЛЕНИЕ, ВКЛАДКА "НАСТРОИТЬ", АВТОСОХРАНЕНИЕ И РЕСТАРТ ---
   function bindHoldButton(id, key) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -812,19 +857,24 @@
     camPitch: ['valPitch', (v) => v.toFixed(2)]
   };
 
+  // Восстанавливаем ползунки камеры из сохранённых настроек при старте
   Object.keys(sliderValueMap).forEach((id) => {
     const slider = document.getElementById(id);
     if (!slider) return;
+    slider.value = state[id];
+    const [labelId, fmt] = sliderValueMap[id];
+    const lbl = document.getElementById(labelId);
+    if (lbl) lbl.textContent = fmt(state[id]);
+
     slider.addEventListener('input', () => {
       const val = parseFloat(slider.value);
       state[id] = val;
-      const [labelId, fmt] = sliderValueMap[id];
-      const lbl = document.getElementById(labelId);
       if (lbl) lbl.textContent = fmt(val);
       if (id === 'camFov') {
         camera.fov = val;
         camera.updateProjectionMatrix();
       }
+      saveSettings();
     });
   });
 
@@ -848,7 +898,7 @@
     state.drawerOpen = open;
     if (cockpitDrawer) cockpitDrawer.classList.toggle('hidden', !open);
     if (btnCockpit) btnCockpit.classList.toggle('active-toggle', open);
-    if (open && menuModal) {
+    if (open && menuModal && state.started) {
       menuModal.classList.add('hidden');
       state.paused = false;
     }
@@ -929,18 +979,24 @@
   });
 
   const menuModal = document.getElementById('menuModal');
+  const btnRestart = document.getElementById('btnRestart');
+
   document.getElementById('btnPause').addEventListener('click', () => {
     setDrawerOpen(false);
     state.paused = true;
+    if (btnStartEl) btnStartEl.textContent = 'ПРОДОЛЖИТЬ';
+    if (btnRestart) btnRestart.classList.remove('hidden');
     menuModal.classList.remove('hidden');
   });
 
-  document.getElementById('btnStart').addEventListener('click', () => {
-    state.started = true;
-    state.paused = false;
-    menuModal.classList.add('hidden');
-    initAudio();
-  });
+  if (btnStartEl) {
+    btnStartEl.addEventListener('click', () => {
+      state.started = true;
+      state.paused = false;
+      menuModal.classList.add('hidden');
+      initAudio();
+    });
+  }
 
   // --- КНОПКА РЕСТАРТ (СБРОС МАШИНЫ НА СПАВН) ---
   function restartRace() {
@@ -968,6 +1024,7 @@
     controls.handbrake = false;
     document.querySelectorAll('.ctrl-btn').forEach((b) => b.classList.remove('active'));
 
+    state.started = true;
     state.paused = false;
     if (menuModal) menuModal.classList.add('hidden');
     updatePhysics(0.016);
@@ -976,34 +1033,37 @@
     }
   }
 
-  const btnRestart = document.getElementById('btnRestart');
   if (btnRestart) {
     btnRestart.addEventListener('click', restartRace);
   }
 
-  function setupSegGroup(groupId, callback) {
+  function setupSegGroup(groupId, initialVal, callback) {
     const group = document.getElementById(groupId);
     if (!group) return;
     group.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.val === initialVal);
       btn.addEventListener('click', () => {
         group.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         callback(btn.dataset.val);
+        saveSettings();
       });
     });
   }
 
-  setupSegGroup('gfxGroup', (val) => {
+  setupSegGroup('gfxGroup', state.gfx, (val) => {
     applyGraphicsPreset(val);
   });
 
-  setupSegGroup('fpsGroup', (val) => {
+  const fpsBlock = document.getElementById('fpsBlock');
+  if (fpsBlock) fpsBlock.style.display = state.showFps ? 'inline' : 'none';
+
+  setupSegGroup('fpsGroup', state.showFps ? 'on' : 'off', (val) => {
     state.showFps = val === 'on';
-    const fpsBlock = document.getElementById('fpsBlock');
     if (fpsBlock) fpsBlock.style.display = state.showFps ? 'inline' : 'none';
   });
 
-  setupSegGroup('soundGroup', (val) => {
+  setupSegGroup('soundGroup', state.soundEnabled ? 'on' : 'off', (val) => {
     state.soundEnabled = val === 'on';
   });
 
@@ -1025,13 +1085,13 @@
     state.steer += (targetSteer - state.steer) * Math.min(1, dt * 10);
     state.steerVisual += (targetSteer - state.steerVisual) * Math.min(1, dt * 14);
 
-    // Определяем положение на рельефе и глубину застревания в сугробе
+    // Широкая накатанная дорога (5.15м от центра), лёгкий отбой на кромке и вязкий сугроб дальше
     const roadCenter = getRoadX(state.z);
     const baseRoadY = getRoadY(state.z);
     const offset = state.x - roadCenter;
     const absOffset = Math.abs(offset);
-    const roadEdge = 4.65;
-    const deepSnowWall = 7.15;
+    const roadEdge = 5.15;
+    const deepSnowWall = 7.65;
 
     if (absOffset > roadEdge) {
       state.snowDepth = Math.min((absOffset - roadEdge) / (deepSnowWall - roadEdge), 1.0);
@@ -1040,11 +1100,11 @@
     }
 
     const maxRoadSpeed = 62.5;
-    const maxSnowSpeed = 7.5; // ~27 км/ч макс. в сугробе
+    const maxSnowSpeed = 9.5; // ~34 км/ч в сугробе, чтобы не застревать намертво
     const currentMaxSpeed = maxRoadSpeed * (1 - state.snowDepth) + maxSnowSpeed * state.snowDepth;
-    const maxReverse = state.snowDepth > 0.1 ? -5.0 : -14.0;
+    const maxReverse = state.snowDepth > 0.1 ? -6.5 : -14.0;
 
-    const tractionMult = 1.0 - state.snowDepth * 0.68;
+    const tractionMult = 1.0 - state.snowDepth * 0.52;
 
     if (state.throttle > 0) {
       const boost = (state.speed < 0 ? 34.0 : 21.5) * tractionMult;
@@ -1063,9 +1123,8 @@
       }
     }
 
-    // Вязкое сопротивление глубокого снега при вылете в сугроб
     if (state.snowDepth > 0 && Math.abs(state.speed) > 0.2) {
-      const snowDrag = state.snowDepth * (18.0 + Math.abs(state.speed) * 1.65);
+      const snowDrag = state.snowDepth * (13.0 + Math.abs(state.speed) * 1.25);
       state.speed -= Math.sign(state.speed) * snowDrag * dt;
       if (Math.abs(state.speed) < 0.25) state.speed = 0;
     }
@@ -1084,7 +1143,7 @@
     if (state.speed < -0.3 || (state.brake > 0 && state.speed <= 0.3)) {
       state.gear = 'R';
       const revRatio = Math.min(absKmh / 50, 1);
-      const targetRpm = 1100 + revRatio * 3600 + state.brake * 800 + state.snowDepth * state.brake * 1400;
+      const targetRpm = 1100 + revRatio * 3600 + state.brake * 800 + state.snowDepth * state.brake * 1200;
       state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 12);
     } else {
       const gearThresholds = [0, 48, 82, 118, 152, 185, 215, 250];
@@ -1096,7 +1155,7 @@
       const gearMin = gearThresholds[g - 1] || 0;
       const gearMax = gearThresholds[g] || 250;
       const gearRatio = Math.min(Math.max((absKmh - gearMin) / (gearMax - gearMin), 0), 1);
-      const snowSlipRpm = state.snowDepth * state.throttle * 2600;
+      const snowSlipRpm = state.snowDepth * state.throttle * 2200;
       const targetRpm = absKmh < 1.5
         ? 950 + state.throttle * 3600
         : 2100 + gearRatio * 4800 + state.handbrake * 950 + snowSlipRpm;
@@ -1105,7 +1164,7 @@
 
     const dirSign = state.speed >= 0 ? 1 : -1;
     const speedFactor = Math.min(Math.abs(state.speed) / 8.5, 1);
-    const steerEfficiency = state.snowDepth > 0 ? (0.72 + state.throttle * 0.25) : 1.0;
+    const steerEfficiency = state.snowDepth > 0 ? (0.85 + state.throttle * 0.25) : 1.0;
     const turnRate = state.steer * dirSign * (1.62 + state.handbrake * 1.05) * speedFactor * steerEfficiency;
 
     state.heading += turnRate * dt;
@@ -1128,7 +1187,7 @@
     if (Math.abs(newOffset) > deepSnowWall) {
       const sign = Math.sign(newOffset);
       state.x = roadCenter + sign * deepSnowWall;
-      state.speed *= 0.85;
+      state.speed *= 0.88;
     }
 
     if (state.z < -(ROAD_SEGMENTS - 90) * SEG_LEN) {
@@ -1142,8 +1201,7 @@
       if (state.speed < 0) state.speed = 0;
     }
 
-    // Высота и наклон машины по рельефу дороги + сугробов
-    const rutDip = (state.snowDepth === 0 && Math.abs(absOffset - 1.55) < 0.65) ? -0.05 : 0;
+    const rutDip = (state.snowDepth === 0 && Math.abs(absOffset - 1.65) < 0.65) ? -0.05 : 0;
     const snowHeight = state.snowDepth * 0.38 + rutDip;
     state.y = baseRoadY + snowHeight;
 
@@ -1156,16 +1214,13 @@
     carGroup.rotation.z = -state.steer * (Math.abs(state.speed) / maxRoadSpeed) * 0.035 + snowTiltSide;
     carGroup.rotation.x = slopePitch + (state.brake * 0.015) - (state.throttle * 0.01) + state.snowDepth * 0.03;
 
-    // 1. Вращаем руль E63 строго вокруг центральной оси рулевой колонки
     wheelSpinGroup.rotation.z = state.steerVisual * 2.2;
 
-    // 2. Стрелка тахометра E63
     if (rpmArrowNode) {
       const rpmNorm = Math.min(Math.max((state.rpm - 800) / 6400, 0), 1);
       rpmArrowNode.rotation.z = -rpmNorm * 3.8;
     }
 
-    // 3. Снегопад
     if (state.snowHeavy) {
       const updateSnowLayer = (layer, fallSpeed, speedMult, maxZ) => {
         if (!layer.visible) return;
@@ -1187,7 +1242,6 @@
       updateSnowLayer(snowFar, 3.2, 0.55, 58);
     }
 
-    // 4. Камера водителя
     const roadShake = (Math.abs(state.speed) / maxRoadSpeed) * 0.003 * Math.sin(state.elapsedTime * 48);
     const snowShake = state.snowDepth * (Math.abs(state.speed) / 8) * 0.012 * Math.sin(state.elapsedTime * 32);
     camLocalOffset.set(state.seatX, state.seatY + roadShake + snowShake, state.seatZ);
@@ -1198,7 +1252,6 @@
     camera.rotation.x = state.camPitch + slopePitch * 0.85 + state.snowDepth * 0.025;
     camera.rotation.z = -state.steer * (Math.abs(state.speed) / maxRoadSpeed) * 0.025 + snowTiltSide * 0.75;
 
-    // Штурманские подсказки + индикация сугроба
     const lookAheadZ = state.z - 42;
     const curve = getRoadX(lookAheadZ) - getRoadX(state.z - 12);
     const pnBox = document.getElementById('pacenoteBox');
@@ -1287,7 +1340,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  applyGraphicsPreset('high');
+  applyGraphicsPreset(state.gfx);
   updatePhysics(0.016);
   requestAnimationFrame(animate);
 })();
