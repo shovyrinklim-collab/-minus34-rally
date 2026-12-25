@@ -203,10 +203,10 @@
   }
 
   const trackCandidates = [
+    'track/scene.gltf',
+    'track/scene.glb',
     'track.glb',
-    'burnout_dominator_bushido_peak.glb',
-    'burnout_dominator_bushido_peak%20(1).glb',
-    '../track.glb'
+    'track.gltf'
   ];
 
   // Автоматический поиск точки спавна на полотне дороги
@@ -219,7 +219,6 @@
     const down = new THREE.Vector3(0, -1, 0);
     const startY = box.max.y + 50;
 
-    // Сканируем сетку по центру трассы и ищем самый ровный участок дороги
     const cx = (box.min.x + box.max.x) * 0.5;
     const cz = (box.min.z + box.max.z) * 0.5;
     const spanX = (box.max.x - box.min.x) * 0.42;
@@ -238,14 +237,12 @@
         if (hits.length === 0) continue;
 
         const hit = hits[0];
-        // Проверяем, что поверхность почти горизонтальная (нормаль смотрит вверх)
         const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
         if (n.y < 0.88) continue;
 
         const mName = ((hit.object.name || '') + ' ' + ((hit.object.material && hit.object.material.name) || '')).toLowerCase();
         const isRoadMat = mName.includes('road') || mName.includes('asphalt') || mName.includes('track') || mName.includes('street') || mName.includes('pave');
 
-        // Проверяем 4 направления вокруг точки, чтобы найти направление дороги
         for (let dirIdx = 0; dirIdx < 4; dirIdx++) {
           const ang = (dirIdx * Math.PI) / 2;
           const fx = px - Math.sin(ang) * 8;
@@ -286,7 +283,6 @@
     (gltf) => {
       trackModel = gltf.scene;
 
-      // Масштабируем 3D-карту под реальные размеры автомобиля (длина круга ~2.5-3.5 км)
       const rawBox = new THREE.Box3().setFromObject(trackModel);
       const rawSize = new THREE.Vector3();
       rawBox.getSize(rawSize);
@@ -303,7 +299,6 @@
       trackModel.position.set(-center.x, -scaledBox.min.y, -center.z);
       trackModel.updateMatrixWorld(true);
 
-      // Превращаем материалы карты в зимний пейзаж -34° (снег на обочинах, ледяная дорога)
       trackModel.traverse((obj) => {
         if (!obj.isMesh) return;
         obj.frustumCulled = false;
@@ -319,14 +314,11 @@
           m.side = THREE.DoubleSide;
           if (m.color) {
             if (isRoad) {
-              // Тёмно-серый укатанный зимник с лёгкой морозной синевой
               m.color.setRGB(0.62, 0.68, 0.76);
               if (typeof m.roughness === 'number') m.roughness = 0.68;
             } else if (isFoliage) {
-              // Заснеженная хвоя северного леса
               m.color.setRGB(0.75, 0.85, 0.92);
             } else {
-              // Окружающие скалы, земля и обочины припорошены снегом
               m.color.lerp(new THREE.Color(0xc8d8e8), 0.58);
               if (typeof m.roughness === 'number') m.roughness = 0.88;
             }
@@ -342,7 +334,7 @@
     () => {
       if (modelStatusEl) {
         modelStatusEl.style.color = '#f87171';
-        modelStatusEl.textContent = 'Ошибка: файл трассы .glb не найден';
+        modelStatusEl.textContent = 'Ошибка: файл трассы не найден';
       }
     }
   );
@@ -1055,7 +1047,6 @@
     const stepX = -Math.sin(moveAngle) * state.speed * dt;
     const stepZ = -Math.cos(moveAngle) * state.speed * dt;
 
-    // Проверка столкновений со стенами/скалами/отбойниками трассы
     let blocked = false;
     if (trackMeshes.length > 0 && Math.abs(state.speed) > 0.2) {
       const moveDir = new THREE.Vector3(stepX, 0, stepZ).normalize();
@@ -1066,7 +1057,6 @@
         const hitN = wallHits[0].face
           ? wallHits[0].face.normal.clone().transformDirection(wallHits[0].object.matrixWorld)
           : new THREE.Vector3(0, 0, 1);
-        // Если стена крутая (не пологий подъём дороги)
         if (hitN.y < 0.55) {
           blocked = true;
           state.x += hitN.x * 0.35;
@@ -1090,7 +1080,6 @@
         const onRoad = mName.includes('road') || mName.includes('asphalt') || mName.includes('street') || mName.includes('track') || mName.includes('bridge');
         state.snowDepth = onRoad ? 0 : 0.65;
 
-        // Вычисляем наклон дороги (вверх/вниз и крен)
         const fwdHit = sampleTrackHeight(state.x - Math.sin(state.heading) * 2.2, state.y, state.z - Math.cos(state.heading) * 2.2);
         if (fwdHit) {
           const targetPitch = Math.atan2(fwdHit.point.y - state.y, 2.2);
@@ -1105,7 +1094,6 @@
         state.x = nextX;
         state.z = nextZ;
       } else {
-        // Не даём упасть за край 3D-карты
         state.speed *= -0.3;
       }
     }
