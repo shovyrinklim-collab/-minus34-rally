@@ -237,6 +237,7 @@
       border-color: #fbbf24;
     }
 
+    /* Меню паузы и настроек */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -247,7 +248,7 @@
       align-items: center;
       justify-content: center;
       z-index: 50;
-      padding: 16px;
+      padding: 14px;
       pointer-events: auto;
       touch-action: auto;
     }
@@ -256,44 +257,59 @@
     }
     .modal-card {
       width: 100%;
-      max-width: 450px;
+      max-width: 500px;
       max-height: 92vh;
       overflow-y: auto;
       background: linear-gradient(160deg, rgba(22, 28, 42, 0.97), rgba(10, 14, 22, 0.99));
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 24px;
-      padding: 20px;
+      padding: 18px 20px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
     .modal-title {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 900;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #94a3b8;
+      margin-top: 10px;
+      margin-bottom: 4px;
     }
     .setting-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 0;
+      padding: 7px 0;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 13px;
       font-weight: 600;
       gap: 10px;
+    }
+    .setting-row.col {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
     }
     .setting-row:last-of-type {
       border-bottom: none;
     }
     .seg-btns {
       display: flex;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 5px;
     }
     .seg-btn {
-      padding: 7px 11px;
+      padding: 7px 9px;
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #fff;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
@@ -310,7 +326,7 @@
     .primary-btn {
       width: 100%;
       margin-top: 14px;
-      padding: 14px;
+      padding: 13px;
       border-radius: 16px;
       border: none;
       background: linear-gradient(135deg, #e11d48, #be123c);
@@ -375,29 +391,20 @@
     </div>
   </div>
 
-  <!-- Меню паузы (открывается по кнопке ⏸) -->
+  <!-- Меню паузы и настроек -->
   <div class="modal-backdrop hidden" id="menuModal">
     <div class="modal-card">
-      <div class="modal-title">Настройки кокпита E63</div>
+      <div class="modal-title">Настройки кокпита и графики</div>
 
-      <div class="setting-row">
-        <span>Посадка: Влево / Вправо</span>
-        <input type="range" id="seatX" min="-0.7" max="0.7" step="0.02" value="-0.38" />
-      </div>
-      <div class="setting-row">
-        <span>Посадка: Высота глаз</span>
-        <input type="range" id="seatY" min="0.85" max="1.45" step="0.02" value="1.12" />
-      </div>
-      <div class="setting-row">
-        <span>Посадка: Вперёд / Назад</span>
-        <input type="range" id="seatZ" min="-0.5" max="0.6" step="0.02" value="0.12" />
-      </div>
-
-      <div class="setting-row">
-        <span>Графика (FPS)</span>
+      <div class="section-label">Графика и звук</div>
+      <div class="setting-row col">
+        <span>Качество графики</span>
         <div class="seg-btns" id="gfxGroup">
-          <button class="seg-btn selected" data-val="high">60 FPS</button>
-          <button class="seg-btn" data-val="ultra">Ультра</button>
+          <button class="seg-btn" data-val="min">Минимум</button>
+          <button class="seg-btn" data-val="med">Среднее</button>
+          <button class="seg-btn selected" data-val="high">Высокое</button>
+          <button class="seg-btn" data-val="max">Максимум</button>
+          <button class="seg-btn" data-val="ultra">Ультра высокие</button>
         </div>
       </div>
 
@@ -407,6 +414,34 @@
           <button class="seg-btn selected" data-val="on">Вкл</button>
           <button class="seg-btn" data-val="off">Выкл</button>
         </div>
+      </div>
+
+      <div class="section-label">Посадка водителя</div>
+      <div class="setting-row">
+        <span>Влево / Вправо</span>
+        <input type="range" id="seatX" min="-0.7" max="0.7" step="0.01" value="-0.37" />
+      </div>
+      <div class="setting-row">
+        <span>Высота глаз</span>
+        <input type="range" id="seatY" min="0.85" max="1.45" step="0.01" value="1.09" />
+      </div>
+      <div class="setting-row">
+        <span>Вперёд / Назад</span>
+        <input type="range" id="seatZ" min="-0.5" max="0.6" step="0.01" value="-0.22" />
+      </div>
+
+      <div class="section-label">Положение рук у руля</div>
+      <div class="setting-row">
+        <span>Руки: Влево / Вправо</span>
+        <input type="range" id="handX" min="-0.35" max="0.35" step="0.01" value="0.00" />
+      </div>
+      <div class="setting-row">
+        <span>Руки: Вверх / Вниз</span>
+        <input type="range" id="handY" min="-0.35" max="0.35" step="0.01" value="0.00" />
+      </div>
+      <div class="setting-row">
+        <span>Руки: Ближе / Дальше</span>
+        <input type="range" id="handZ" min="-0.35" max="0.35" step="0.01" value="0.00" />
       </div>
 
       <div id="modelStatus">3D-модели подключены</div>
