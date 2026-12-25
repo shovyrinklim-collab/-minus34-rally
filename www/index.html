@@ -22,9 +22,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #060b14;
+      background: #060a10;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      color: #f1f5f9;
+      color: #f8fafc;
     }
 
     #gameCanvas {
@@ -48,11 +48,11 @@
       z-index: 90;
       padding: 8px 18px;
       border-radius: 999px;
-      background: rgba(10, 16, 28, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      color: #e0f2fe;
+      background: rgba(10, 15, 24, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.25s ease;
@@ -62,7 +62,7 @@
       opacity: 1;
     }
 
-    /* Верхний HUD */
+    /* Верхний HUD во время езды */
     .hud-top {
       position: fixed;
       top: max(10px, env(safe-area-inset-top));
@@ -84,21 +84,20 @@
     }
 
     .pill {
-      background: rgba(8, 13, 24, 0.72);
+      background: rgba(8, 12, 20, 0.68);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 11px;
+      border-radius: 10px;
       padding: 6px 10px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
       color: #e2e8f0;
       font-variant-numeric: tabular-nums;
     }
 
     .pill-temp {
-      color: #7dd3fc;
-      border-color: rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
     }
 
     #fpsVal {
@@ -106,21 +105,20 @@
     }
 
     .top-btn {
-      background: rgba(8, 13, 24, 0.78);
+      background: rgba(8, 12, 20, 0.72);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 11px;
+      border-radius: 10px;
       padding: 7px 11px;
       color: #f8fafc;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
     }
 
     .top-btn.active-toggle {
-      background: rgba(56, 189, 248, 0.28);
-      border-color: #38bdf8;
-      color: #7dd3fc;
+      background: rgba(255, 255, 255, 0.22);
+      border-color: #ffffff;
     }
 
     /* Штурман */
@@ -130,11 +128,11 @@
       left: 50%;
       transform: translateX(-50%);
       z-index: 18;
-      background: rgba(8, 13, 24, 0.78);
+      background: rgba(8, 12, 20, 0.72);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(56, 189, 248, 0.32);
-      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
       padding: 6px 16px;
       text-align: center;
       pointer-events: none;
@@ -143,7 +141,7 @@
 
     #pacenoteBox.danger {
       border-color: #f59e0b;
-      background: rgba(69, 26, 3, 0.84);
+      background: rgba(69, 26, 3, 0.82);
     }
 
     #pacenoteBox.snowdrift {
@@ -153,13 +151,12 @@
 
     #pacenoteDir {
       font-size: 15px;
-      font-weight: 900;
+      font-weight: 800;
       color: #ffffff;
     }
 
     #pacenoteSpeed {
       font-size: 11px;
-      font-weight: 600;
       color: #94a3b8;
       margin-top: 1px;
     }
@@ -171,11 +168,11 @@
       left: 50%;
       transform: translateX(-50%);
       z-index: 18;
-      background: rgba(8, 13, 24, 0.82);
+      background: rgba(8, 12, 20, 0.78);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 8px 16px;
       display: flex;
       align-items: center;
@@ -186,14 +183,14 @@
     #gearVal {
       width: 38px;
       height: 36px;
-      border-radius: 10px;
-      background: rgba(56, 189, 248, 0.16);
-      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 16px;
-      font-weight: 900;
+      font-weight: 800;
       color: #38bdf8;
     }
 
@@ -205,7 +202,7 @@
 
     #speedVal {
       font-size: 28px;
-      font-weight: 900;
+      font-weight: 800;
       line-height: 1;
       font-variant-numeric: tabular-nums;
       color: #ffffff;
@@ -213,7 +210,7 @@
 
     .speed-unit {
       font-size: 10px;
-      font-weight: 700;
+      font-weight: 600;
       color: #94a3b8;
     }
 
@@ -241,13 +238,13 @@
       width: 72px;
       height: 72px;
       border-radius: 18px;
-      background: rgba(10, 16, 28, 0.65);
+      background: rgba(10, 15, 24, 0.62);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
-      border: 2px solid rgba(255, 255, 255, 0.22);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
       color: #ffffff;
       font-size: 22px;
-      font-weight: 800;
+      font-weight: 700;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -255,15 +252,15 @@
     }
 
     .ctrl-btn.active {
-      background: rgba(56, 189, 248, 0.42);
-      border-color: #38bdf8;
+      background: rgba(255, 255, 255, 0.26);
+      border-color: #ffffff;
       transform: scale(0.95);
     }
 
     #btnHandbrake {
       width: 58px;
       height: 68px;
-      font-size: 12px;
+      font-size: 11px;
       border-color: rgba(251, 191, 36, 0.45);
     }
 
@@ -296,7 +293,7 @@
       border-color: #22c55e;
     }
 
-    /* Панель "Настроить" */
+    /* Панель "Настроить" (посадка/камера) */
     #cockpitDrawer {
       position: fixed;
       top: max(52px, calc(env(safe-area-inset-top) + 40px));
@@ -305,11 +302,11 @@
       width: min(275px, 86vw);
       max-height: 76vh;
       overflow-y: auto;
-      background: rgba(10, 16, 28, 0.92);
+      background: rgba(10, 15, 24, 0.92);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
       padding: 12px;
       display: flex;
       flex-direction: column;
@@ -321,8 +318,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-weight: 800;
-      color: #38bdf8;
+      font-weight: 700;
     }
 
     .drawer-tabs {
@@ -335,16 +331,16 @@
       padding: 6px 8px;
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(30, 41, 59, 0.7);
+      background: rgba(255, 255, 255, 0.06);
       color: #cbd5e1;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
     }
 
     .tab-btn.active {
-      background: #38bdf8;
-      color: #06101d;
-      border-color: #38bdf8;
+      background: #ffffff;
+      color: #090d14;
+      border-color: #ffffff;
     }
 
     .tab-pane {
@@ -372,160 +368,233 @@
 
     .slider-row input[type="range"] {
       width: 100%;
-      accent-color: #38bdf8;
+      accent-color: #ffffff;
     }
 
     .drawer-actions {
       display: flex;
       gap: 6px;
-      margin-top: 2px;
     }
 
     .mini-btn {
       flex: 1;
       padding: 8px;
-      border-radius: 9px;
+      border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(30, 41, 59, 0.85);
+      background: rgba(255, 255, 255, 0.08);
       color: #f8fafc;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
     }
 
     .mini-btn.primary {
-      background: #38bdf8;
-      color: #04101d;
-      border-color: #38bdf8;
+      background: #ffffff;
+      color: #090d14;
+      border-color: #ffffff;
     }
 
-    /* Главное меню в стиле -34° RALLY (слева панель, справа живой салон и трасса) */
+    /* =====================================================================
+       ГЛАВНОЕ МЕНЮ ТОЧЬ-В-ТОЧЬ КАК В -34° RALLY
+       ===================================================================== */
     #menuModal {
       position: fixed;
       inset: 0;
       z-index: 60;
-      background: linear-gradient(90deg, rgba(5, 10, 18, 0.92) 0%, rgba(7, 14, 26, 0.72) 52%, rgba(7, 14, 26, 0.18) 100%);
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-    }
-
-    .menu-card {
-      width: min(390px, 92vw);
-      max-height: 92vh;
-      overflow-y: auto;
-      background: rgba(10, 17, 30, 0.86);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(125, 211, 252, 0.25);
-      border-left: 4px solid #38bdf8;
-      border-radius: 16px;
-      padding: 16px 18px;
+      background: radial-gradient(circle at center, rgba(6, 10, 18, 0.38) 0%, rgba(4, 7, 13, 0.76) 100%);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
       display: flex;
       flex-direction: column;
-      gap: 11px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      justify-content: center;
+      align-items: center;
+      padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
     }
 
-    .rally-header {
+    /* Центральная сетка: Бесконечное ралли | -34° | Спринт */
+    .rally-stage-grid {
+      width: min(760px, 94vw);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .mode-trigger {
+      background: none;
+      border: none;
+      color: #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 14px 8px;
+      cursor: pointer;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+
+    .mode-trigger:active {
+      transform: scale(0.95);
+      opacity: 0.8;
+    }
+
+    .mode-icon {
+      width: 96px;
+      height: 52px;
+      stroke: #f8fafc;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55));
+    }
+
+    .mode-label {
+      font-size: clamp(12px, 2.2vw, 15px);
+      font-weight: 500;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: #f1f5f9;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+      text-align: center;
+    }
+
+    /* Центральная колонка с вертикальной линией и -34° */
+    .center-emblem {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .v-line {
+      width: 1px;
+      height: clamp(36px, 9vh, 64px);
+      background: rgba(255, 255, 255, 0.34);
+    }
+
+    .temp-hero {
+      font-size: clamp(32px, 5.5vw, 44px);
+      font-weight: 300;
+      letter-spacing: 1px;
+      color: #ffffff;
+      line-height: 1;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+    }
+
+    .lang-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 1.2px;
+      color: rgba(241, 245, 249, 0.85);
+    }
+
+    #modelStatus {
+      margin-top: 16px;
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      color: rgba(226, 232, 240, 0.78);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Кнопка меню (три полоски) в левом нижнем углу */
+    .burger-btn {
+      position: fixed;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: max(20px, env(safe-area-inset-left));
+      z-index: 65;
+      width: 44px;
+      height: 44px;
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px;
+      cursor: pointer;
+    }
+
+    .burger-btn span {
+      display: block;
+      width: 26px;
+      height: 1.8px;
+      background: #f8fafc;
+      border-radius: 2px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Всплывающая панель настроек (открывается по ☰) */
+    #settingsSheet {
+      position: fixed;
+      bottom: max(70px, calc(env(safe-area-inset-bottom) + 54px));
+      left: max(18px, env(safe-area-inset-left));
+      z-index: 70;
+      width: min(360px, 90vw);
+      background: rgba(10, 14, 22, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .sheet-header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #f8fafc;
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       padding-bottom: 8px;
     }
 
-    .game-title {
-      font-size: 30px;
-      font-weight: 900;
-      font-style: italic;
-      letter-spacing: 1px;
-      line-height: 1;
-      color: #ffffff;
-    }
-
-    .game-title span {
-      color: #38bdf8;
-    }
-
-    .game-sub {
-      font-size: 11px;
-      font-weight: 700;
-      color: #94a3b8;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      margin-top: 4px;
-    }
-
-    .temp-tag {
-      background: rgba(56, 189, 248, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #7dd3fc;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 4px 8px;
-      border-radius: 8px;
-    }
-
-    #modelStatus {
-      font-size: 11px;
-      font-weight: 700;
-      color: #fbbf24;
-      background: rgba(255, 255, 255, 0.05);
-      padding: 6px 10px;
-      border-radius: 9px;
-    }
-
-    .menu-buttons {
+    .sheet-actions {
       display: flex;
       gap: 8px;
     }
 
-    .btn-start {
-      flex: 2;
-      padding: 13px;
-      border: none;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #0284c7, #38bdf8);
-      color: #03101c;
-      font-size: 15px;
-      font-weight: 900;
-      font-style: italic;
+    .btn-resume {
+      flex: 1.5;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
       letter-spacing: 0.8px;
       text-transform: uppercase;
     }
 
     .btn-restart {
       flex: 1.2;
-      padding: 13px 10px;
-      border: 1.5px solid rgba(239, 68, 68, 0.65);
-      border-radius: 11px;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(239, 68, 68, 0.65);
       background: rgba(239, 68, 68, 0.22);
       color: #fecaca;
-      font-size: 13px;
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-    }
-
-    .btn-restart:active {
-      background: rgba(239, 68, 68, 0.45);
-      transform: scale(0.97);
-    }
-
-    .settings-divider {
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 800;
-      letter-spacing: 1.2px;
+      letter-spacing: 0.8px;
       text-transform: uppercase;
-      color: #64748b;
-      margin-top: 2px;
     }
 
     .setting-block {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       font-size: 12px;
       color: #cbd5e1;
     }
@@ -549,16 +618,16 @@
       padding: 6px 9px;
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(30, 41, 59, 0.78);
+      background: rgba(255, 255, 255, 0.06);
       color: #cbd5e1;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
     }
 
     .seg-btn.selected {
-      background: #38bdf8;
-      color: #05101d;
-      border-color: #38bdf8;
+      background: #ffffff;
+      color: #090d14;
+      border-color: #ffffff;
     }
   </style>
 </head>
@@ -566,9 +635,10 @@
   <canvas id="gameCanvas"></canvas>
   <div id="toastBox"></div>
 
+  <!-- Верхний HUD во время заезда -->
   <div class="hud-top">
     <div class="hud-group">
-      <div class="pill pill-temp">❄ -34°C</div>
+      <div class="pill pill-temp">-34°</div>
       <div class="pill"><span id="distVal">0.00</span> км</div>
       <div class="pill"><span id="timeVal">0:00.00</span></div>
       <div class="pill" id="fpsBlock"><span id="fpsVal">60 FPS</span></div>
@@ -579,15 +649,17 @@
       <span class="hidden" id="modeLabel">ДЕНЬ</span>
       <button class="top-btn" id="btnWeather">❄️</button>
       <button class="top-btn" id="btnCockpit">Настроить</button>
-      <button class="top-btn" id="btnPause">Меню</button>
+      <button class="top-btn" id="btnPause">☰</button>
     </div>
   </div>
 
+  <!-- Штурман -->
   <div id="pacenoteBox">
     <div id="pacenoteDir">Прямо</div>
     <div id="pacenoteSpeed">Полный газ</div>
   </div>
 
+  <!-- Нижняя приборка -->
   <div class="dash-panel">
     <div id="gearVal">1</div>
     <div class="speed-wrap">
@@ -596,6 +668,7 @@
     </div>
   </div>
 
+  <!-- Управление -->
   <div class="controls-left">
     <button class="ctrl-btn" id="btnLeft">◀</button>
     <button class="ctrl-btn" id="btnRight">▶</button>
@@ -607,6 +680,7 @@
     <button class="ctrl-btn" id="btnGas">ГАЗ</button>
   </div>
 
+  <!-- Панель "Настроить" -->
   <div id="cockpitDrawer" class="hidden">
     <div class="drawer-head">
       <span>Настройка салона</span>
@@ -650,25 +724,57 @@
     </div>
   </div>
 
-  <!-- Главное меню / Настройки во время заезда -->
+  <!-- Главное меню как в -34° Rally -->
   <div id="menuModal">
-    <div class="menu-card">
-      <div class="rally-header">
-        <div>
-          <div class="game-title"><span>-34°</span> RALLY</div>
-          <div class="game-sub">Mercedes-AMG E63 Brabus 800</div>
-        </div>
-        <div class="temp-tag">ЗИМНИК</div>
+    <div class="rally-stage-grid">
+      <!-- Левый режим: Бесконечное ралли -->
+      <button class="mode-trigger" id="btnEndlessMode">
+        <svg class="mode-icon" viewBox="0 0 120 60">
+          <path d="M35 12 C18 12, 10 22, 10 30 C10 38, 18 48, 35 48 C50 48, 70 12, 85 12 C102 12, 110 22, 110 30 C110 38, 102 48, 85 48 C70 48, 50 12, 35 12 Z" />
+        </svg>
+        <span class="mode-label">БЕСКОНЕЧНОЕ РАЛЛИ</span>
+      </button>
+
+      <!-- Центр: вертикальная линия и -34° -->
+      <div class="center-emblem">
+        <div class="v-line"></div>
+        <div class="temp-hero">-34°</div>
+        <div class="lang-pill">🌐 РУС ⌄</div>
+        <div class="v-line"></div>
       </div>
 
-      <div id="modelStatus">Загрузка Mercedes-AMG E63...</div>
+      <!-- Правый режим: Спринт -->
+      <button class="mode-trigger" id="btnSprintMode">
+        <svg class="mode-icon" viewBox="0 0 100 60">
+          <polyline points="22,12 42,30 22,48" />
+          <polyline points="42,12 62,30 42,48" />
+          <polyline points="62,12 82,30 62,48" />
+        </svg>
+        <span class="mode-label">СПРИНТ</span>
+      </button>
+    </div>
 
-      <div class="menu-buttons">
-        <button class="btn-start" id="btnStart">В РЕЙС</button>
-        <button class="btn-restart hidden" id="btnRestart">↻ РЕСТАРТ</button>
+    <div id="modelStatus">Загрузка Mercedes-AMG E63...</div>
+
+    <!-- Кнопка ☰ в левом нижнем углу -->
+    <button class="burger-btn" id="btnBurgerSettings" aria-label="Настройки">
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+
+    <!-- Выпадающие настройки и кнопка Рестарт во время поездки -->
+    <div id="settingsSheet" class="hidden">
+      <div class="sheet-header">
+        <span>Настройки</span>
+        <button class="top-btn" id="btnCloseSheet" style="padding:3px 8px;">✕</button>
       </div>
 
-      <div class="settings-divider">Настройки</div>
+      <!-- Кнопки Продолжить и Рестарт (показываются когда уже едешь) -->
+      <div class="sheet-actions hidden" id="inRaceActions">
+        <button class="btn-resume" id="btnStart">ПРОДОЛЖИТЬ</button>
+        <button class="btn-restart" id="btnRestart">↻ РЕСТАРТ</button>
+      </div>
 
       <div class="setting-block">
         <span>Графика</span>
@@ -702,5 +808,51 @@
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
   <script src="game.js"></script>
+  <script>
+    // Связка нового меню -34° со стартом, настройками (☰) и рестартом в game.js
+    (() => {
+      const btnStart = document.getElementById('btnStart');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnEndless = document.getElementById('btnEndlessMode');
+      const btnSprint = document.getElementById('btnSprintMode');
+      const btnBurger = document.getElementById('btnBurgerSettings');
+      const settingsSheet = document.getElementById('settingsSheet');
+      const btnCloseSheet = document.getElementById('btnCloseSheet');
+      const inRaceActions = document.getElementById('inRaceActions');
+      const btnPause = document.getElementById('btnPause');
+
+      function launchMode() {
+        if (settingsSheet) settingsSheet.classList.add('hidden');
+        if (inRaceActions) inRaceActions.classList.remove('hidden');
+        if (btnRestart) btnRestart.classList.remove('hidden');
+        if (btnStart) btnStart.click();
+      }
+
+      if (btnEndless) btnEndless.addEventListener('click', launchMode);
+      if (btnSprint) btnSprint.addEventListener('click', launchMode);
+
+      if (btnBurger && settingsSheet) {
+        btnBurger.addEventListener('click', () => {
+          settingsSheet.classList.toggle('hidden');
+        });
+      }
+      if (btnCloseSheet && settingsSheet) {
+        btnCloseSheet.addEventListener('click', () => {
+          settingsSheet.classList.add('hidden');
+        });
+      }
+      if (btnPause && settingsSheet && inRaceActions) {
+        btnPause.addEventListener('click', () => {
+          inRaceActions.classList.remove('hidden');
+          settingsSheet.classList.remove('hidden');
+        });
+      }
+      if (btnRestart && settingsSheet) {
+        btnRestart.addEventListener('click', () => {
+          settingsSheet.classList.add('hidden');
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
