@@ -102,6 +102,7 @@
 
     .top-actions {
       display: flex;
+      align-items: center;
       gap: 8px;
       pointer-events: auto;
     }
@@ -120,6 +121,15 @@
       justify-content: center;
       cursor: pointer;
       touch-action: manipulation;
+    }
+    .pill-btn {
+      width: auto;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 21px;
+      font-size: 13px;
+      font-weight: 700;
+      gap: 6px;
     }
     .icon-btn.active-toggle {
       background: #e11d48;
@@ -240,24 +250,24 @@
       border-color: #fbbf24;
     }
 
-    /* ОТДЕЛЬНАЯ БОКОВАЯ ПЛАШКА СПРАВА ДЛЯ НАСТРОЙКИ КОКПИТА В РЕАЛЬНОМ ВРЕМЕНИ */
+    /* ПОЛУПРОЗРАЧНАЯ БОКОВАЯ ПЛАШКА ДЛЯ НАСТРОЙКИ ВИДА, КАМЕРЫ И РУК */
     #cockpitDrawer {
       position: fixed;
       top: max(62px, calc(env(safe-area-inset-top) + 50px));
       right: max(14px, env(safe-area-inset-right));
       bottom: max(98px, calc(env(safe-area-inset-bottom) + 86px));
-      width: 268px;
-      background: rgba(10, 14, 22, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      width: 264px;
+      background: rgba(10, 14, 22, 0.46);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 20px;
       padding: 12px 14px;
       z-index: 40;
       overflow-y: auto;
       pointer-events: auto;
       touch-action: pan-y;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
     #cockpitDrawer.hidden {
       display: none;
@@ -268,15 +278,16 @@
       align-items: center;
       margin-bottom: 8px;
       padding-bottom: 6px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
     }
     .drawer-title {
       font-size: 13px;
       font-weight: 800;
       color: #fff;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.7);
     }
     .drawer-close {
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.16);
       border: none;
       color: #fff;
       width: 24px;
@@ -295,9 +306,9 @@
       flex: 1;
       padding: 6px 4px;
       border-radius: 9px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: rgba(255, 255, 255, 0.78);
+      background: rgba(10, 14, 22, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: rgba(255, 255, 255, 0.85);
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
@@ -316,19 +327,30 @@
     }
     .slider-item {
       margin-bottom: 9px;
+      background: rgba(10, 14, 22, 0.32);
+      padding: 6px 8px;
+      border-radius: 10px;
     }
     .slider-label {
       display: flex;
       justify-content: space-between;
       font-size: 11px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.88);
-      margin-bottom: 3px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+      margin-bottom: 4px;
     }
     .slider-item input[type="range"] {
       width: 100%;
       accent-color: #e11d48;
       touch-action: pan-x;
+    }
+    .drawer-hint {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.82);
+      text-align: center;
+      margin-top: 4px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
     }
 
     /* ОБЩЕЕ МЕНЮ ПАУЗЫ (ГРАФИКА, ЗВУК И FPS) */
@@ -441,7 +463,7 @@
       </div>
 
       <div class="top-actions">
-        <button class="icon-btn" id="btnCockpit" title="Настройка кокпита">🎛</button>
+        <button class="icon-btn pill-btn" id="btnCockpit" title="Настроить вид и руки">🎛 Настроить</button>
         <button class="icon-btn" id="btnDayNight" title="День/Ночь">🌙</button>
         <button class="icon-btn" id="btnWeather" title="Снегопад">🌨️</button>
         <button class="icon-btn" id="btnPause" title="Настройки">⏸</button>
@@ -470,15 +492,15 @@
     </div>
   </div>
 
-  <!-- БОКОВАЯ ПЛАШКА СПРАВА: НАСТРОЙКА ПОСАДКИ / ВИДА / РУК ВЖИВУЮ -->
+  <!-- ПОЛУПРОЗРАЧНАЯ БОКОВАЯ ПЛАШКА СПРАВА: НАСТРОЙКА ПОСАДКИ / ВИДА / РУК -->
   <div id="cockpitDrawer" class="hidden">
     <div class="drawer-header">
-      <span class="drawer-title">Настройка кокпита</span>
+      <span class="drawer-title">Настроить вид и руки</span>
       <button class="drawer-close" id="btnCloseDrawer">✕</button>
     </div>
 
     <div class="tabs-row">
-      <button class="tab-btn active" data-tab="tabSeat">Посадка</button>
+      <button class="tab-btn active" data-tab="tabSeat">Камера</button>
       <button class="tab-btn" data-tab="tabView">Вид</button>
       <button class="tab-btn" data-tab="tabHands">Руки</button>
     </div>
@@ -523,10 +545,12 @@
         <input type="range" id="handZ" min="-0.40" max="0.40" step="0.01" value="0.00" />
       </div>
       <div class="slider-item">
-        <div class="slider-label"><span>Наклон рук</span><span id="valHandPitch">0.24</span></div>
-        <input type="range" id="handPitch" min="-0.60" max="0.80" step="0.02" value="0.24" />
+        <div class="slider-label"><span>Наклон рук</span><span id="valHandPitch">0.18</span></div>
+        <input type="range" id="handPitch" min="-0.60" max="0.80" step="0.02" value="0.18" />
       </div>
     </div>
+
+    <div class="drawer-hint">Можно крутить руль кнопками Влево/Вправо</div>
   </div>
 
   <!-- Меню паузы (Графика, Звук и Показ FPS) -->
