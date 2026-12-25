@@ -126,7 +126,6 @@
       background: rgba(255, 255, 255, 0.2);
     }
 
-    /* Компактный бейдж загрузки 3D-модели вверху экрана (не мешает езде) */
     #toastStatus {
       position: fixed;
       top: max(68px, calc(env(safe-area-inset-top) + 56px));
@@ -238,7 +237,6 @@
       border-color: #fbbf24;
     }
 
-    /* Меню паузы (скрыто при входе, открывается только по кнопке ⏸) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -377,7 +375,7 @@
     </div>
   </div>
 
-  <!-- Меню паузы (скрыто при входе!) -->
+  <!-- Меню паузы (открывается по кнопке ⏸) -->
   <div class="modal-backdrop hidden" id="menuModal">
     <div class="modal-card">
       <div class="modal-title">Настройки кокпита E63</div>
@@ -426,38 +424,12 @@
         setTimeout(function() { t.classList.add('hidden'); }, 2500);
       }
     }
-
-    function loadScript(src, onload, onerror) {
-      var s = document.createElement('script');
-      s.src = src;
-      s.onload = onload;
-      s.onerror = onerror;
-      document.body.appendChild(s);
-    }
-
-    function bootGame() {
-      loadScript('game.js', function() {
-        showToast('Mercedes-AMG E63 готов к заезду!', true);
-      });
-    }
-
-    function loadLoader() {
-      loadScript('GLTFLoader.js', bootGame, function() {
-        loadScript('https://cloudflare.com', bootGame, function() {
-          loadScript('https://jsdelivr.net', bootGame, function() {
-            showToast('Ошибка загрузки GLTFLoader (проверь интернет)', false);
-          });
-        });
-      });
-    }
-
-    loadScript('three.min.js', loadLoader, function() {
-      loadScript('https://cloudflare.com', loadLoader, function() {
-        loadScript('https://jsdelivr.net', loadLoader, function() {
-          showToast('Ошибка загрузки Three.js (проверь интернет)', false);
-        });
-      });
+    window.addEventListener('error', function(e) {
+      showToast('Ошибка: ' + (e.message || 'сбой скрипта'), false);
     });
   </script>
+  <script src="three.min.js"></script>
+  <script src="GLTFLoader.js"></script>
+  <script src="game.js"></script>
 </body>
 </html>
