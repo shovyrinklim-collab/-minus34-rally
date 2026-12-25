@@ -17,10 +17,12 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Prepare offline Three.js
+      - name: Prepare offline Three.js & GLTFLoader
         run: |
           npm install three@0.128.0 --no-save
           cp node_modules/three/build/three.min.js www/three.min.js
+          cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
+          cp -f *.glb www/ 2>/dev/null || true
 
       - name: Build Native Swift WebKit IPA
         run: |
