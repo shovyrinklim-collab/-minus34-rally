@@ -1,7 +1,7 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   Настройка положения рук у руля + 5 пресетов графики (Минимум / Среднее /
-   Высокое / Максимум / Ультра высокие), вращение руля AMG и живые зеркала.
+   Исправленный пивот руля AMG, посадка 3D-рук на обод, нормальный свет салона
+   днём и ночью, полупрозрачная вкладка "Настроить" и 5 пресетов графики.
    ========================================================================== */
 
 (() => {
@@ -10,20 +10,25 @@
   const state = {
     started: true,
     paused: false,
+    drawerOpen: false,
     isNight: false,
     snowHeavy: true,
+    showFps: true,
     gfx: 'high',
     soundEnabled: true,
 
-    // Посадка водителя Mercedes-AMG E63
+    // Посадка и вид водителя Mercedes-AMG E63
     seatX: -0.37,
     seatY: 1.09,
     seatZ: -0.22,
+    camFov: 66,
+    camPitch: -0.10,
 
-    // Смещение рук у руля (настраивается ползунками в меню)
+    // Смещение и наклон рук у руля
     handX: 0.0,
     handY: 0.0,
     handZ: 0.0,
+    handPitch: 0.18,
 
     // Физика авто
     speed: 0,
@@ -64,7 +69,7 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 0.96;
 
   const scene = new THREE.Scene();
 
@@ -109,19 +114,19 @@
   const fogColorNight = new THREE.Color(0x070d18);
   scene.fog = new THREE.FogExp2(0xc4d5e4, 0.0085);
 
-  const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.04, 260);
+  const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.04, 260);
   camera.rotation.order = 'YXZ';
 
-  // --- ОСВЕЩЕНИЕ ---
-  const hemiLight = new THREE.HemisphereLight(0xf2f7fc, 0x6b849e, 1.25);
+  // --- СБАЛАНСИРОВАННОЕ ОСВЕЩЕНИЕ (БЕЗ БЕЛОГО ПЕРЕСВЕТА И СИНЕВЫ В САЛОНЕ) ---
+  const hemiLight = new THREE.HemisphereLight(0xeaf2fa, 0x2b3440, 0.78);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xfff7eb, 1.2);
+  const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.05);
   dirLight.position.set(28, 42, 15);
   scene.add(dirLight);
 
-  const cabinLight = new THREE.PointLight(0xe6f0ff, 1.15, 2.5);
-  cabinLight.position.set(-0.15, 1.28, -0.35);
+  const cabinLight = new THREE.PointLight(0xffe8cc, 0.26, 1.8);
+  cabinLight.position.set(-0.22, 1.24, -0.38);
 
   const headlightLeft = new THREE.SpotLight(0xe0f2fe, 0, 125, Math.PI / 4.0, 0.4, 0.85);
   const headlightRight = new THREE.SpotLight(0xe0f2fe, 0, 125, Math.PI / 4.0, 0.4, 0.85);
@@ -420,6 +425,7 @@
   const snowNear = createSnowLayer(750, 0.2, 24, 32);
   const snowFar = createSnowLayer(950, 0.34, 48, 65);
   scene.add(snowNear, snowFar);
+
   // --- КОНТЕЙНЕР АВТОМОБИЛЯ, ЗАГРУЗКА E63 И 3D-РУК (fps_arms.glb) ---
   const carGroup = new THREE.Group();
   scene.add(carGroup);
@@ -432,7 +438,7 @@
   let rpmArrowNode = null;
   let handsModel = null;
 
-  // Узел рулевой колонки для ровного вращения руля E63
+  // Узел рулевой колонки и вращения обода руля
   const wheelColumnPivot = new THREE.Group();
   const wheelSpinGroup = new THREE.Group();
   wheelColumnPivot.add(wheelSpinGroup);
@@ -448,7 +454,7 @@
   const mirrorCam = new THREE.PerspectiveCamera(62, 2.0, 0.4, 140);
   mirrorCam.rotation.order = 'YXZ';
   const mirrorMeshes = [];
-  let mirrorInterval = 2; // интервал обновления зеркал в зависимости от графики
+  let mirrorInterval = 2;
 
   // Кости скелета рук из fps_arms.glb
   const handBones = {
@@ -521,22 +527,50 @@
       carGroup.add(wrapper);
       carGroup.updateMatrixWorld(true);
 
-      const steeringSet = new Set();
+      const steeringCandidates = [];
 
       e63Model.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.frustumCulled = false;
-          if (obj.material) {
-            obj.material.side = THREE.DoubleSide;
-          }
-        }
-
         const n = (obj.name || '').toLowerCase();
         const matName = (obj.material && obj.material.name ? obj.material.name : '').toLowerCase();
 
-        if (n.includes('steer_hr') || n.includes('steering') || n.includes('volant')) {
+        if (obj.isMesh) {
+          obj.frustumCulled = false;
+
+          // Исправляем пересвеченный белый/синий салон E63
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              m.side = THREE.DoubleSide;
+              const isGlass = m.transparent || n.includes('glass') || n.includes('window') || matName.includes('glass');
+              const isScreen = n.includes('screen') || n.includes('display') || n.includes('dash') || matName.includes('display');
+              const isEmblem = n.includes('logo') || n.includes('star') || n.includes('chrome') || matName.includes('chrome');
+
+              if (!isGlass && !isScreen && !isEmblem && m.color) {
+                if (typeof m.metalness === 'number' && m.metalness > 0.35) {
+                  m.metalness = 0.15;
+                }
+                if (typeof m.roughness === 'number' && m.roughness < 0.45) {
+                  m.roughness = 0.68;
+                }
+                const lum = (m.color.r + m.color.g + m.color.b) / 3;
+                const isInteriorPart = n.includes('int') || n.includes('cockpit') || n.includes('salon') || n.includes('leather') || n.includes('plastic') || n.includes('steer') || matName.includes('int') || matName.includes('leather') || matName.includes('plastic');
+                if (!m.map && lum > 0.55 && (isInteriorPart || obj.position.y < 1.35)) {
+                  m.color.setHex(0x1e2229);
+                }
+              }
+            });
+          }
+        }
+
+        // Собираем только сам руль (исключая рулевую колонку/кожух)
+        if (
+          (n.includes('steer_hr') || n.includes('steering') || n.includes('volant')) &&
+          !n.includes('col') && !n.includes('column') && !n.includes('rack')
+        ) {
           obj.traverse((child) => {
-            if (child.isMesh) steeringSet.add(child);
+            if (child.isMesh && !steeringCandidates.includes(child)) {
+              steeringCandidates.push(child);
+            }
           });
         }
 
@@ -550,21 +584,31 @@
         }
       });
 
-      const steeringMeshes = Array.from(steeringSet);
+      if (steeringCandidates.length > 0) {
+        let mainRimMesh = steeringCandidates[0];
+        let maxVol = 0;
+        steeringCandidates.forEach((m) => {
+          const b = new THREE.Box3().setFromObject(m);
+          const s = new THREE.Vector3();
+          b.getSize(s);
+          const vol = s.x * s.y * s.z;
+          if (vol > maxVol) {
+            maxVol = vol;
+            mainRimMesh = m;
+          }
+        });
 
-      if (steeringMeshes.length > 0) {
-        const wBox = new THREE.Box3();
-        steeringMeshes.forEach((m) => wBox.expandByObject(m));
-        const wCenterWorld = new THREE.Vector3();
-        wBox.getCenter(wCenterWorld);
-        carGroup.worldToLocal(wCenterWorld);
-        wheelCenter.copy(wCenterWorld);
+        const rimBox = new THREE.Box3().setFromObject(mainRimMesh);
+        const rimCenterWorld = new THREE.Vector3();
+        rimBox.getCenter(rimCenterWorld);
+        carGroup.worldToLocal(rimCenterWorld);
+        wheelCenter.copy(rimCenterWorld);
 
         wheelColumnPivot.position.copy(wheelCenter);
-        wheelColumnPivot.rotation.set(-0.44, 0, 0);
+        wheelColumnPivot.rotation.set(-0.42, 0, 0);
         carGroup.updateMatrixWorld(true);
 
-        steeringMeshes.forEach((mesh) => {
+        steeringCandidates.forEach((mesh) => {
           wheelSpinGroup.attach(mesh);
         });
       }
@@ -578,7 +622,6 @@
       }
     }
   );
-
   // 2. Загрузка 3D-рук (fps_arms.glb)
   const handsCandidates = [
     'fps_arms.glb',
@@ -596,7 +639,7 @@
       hBox.getSize(hSize);
       const hMax = Math.max(hSize.x, hSize.y, hSize.z);
       if (hMax > 0) {
-        handsModel.scale.setScalar(0.55 / hMax);
+        handsModel.scale.setScalar(0.42 / hMax);
       }
 
       handsModel.traverse((obj) => {
@@ -620,27 +663,27 @@
       });
 
       handBones.leftFingers.forEach((bone) => {
-        bone.rotation.z = -0.82;
+        bone.rotation.z = -0.95;
       });
       handBones.rightFingers.forEach((bone) => {
-        bone.rotation.z = 0.82;
+        bone.rotation.z = 0.95;
       });
       if (handBones.L_arm) {
-        handBones.L_arm.rotation.x = 0.25;
+        handBones.L_arm.rotation.x = 0.18;
       }
       if (handBones.R_arm) {
-        handBones.R_arm.rotation.x = 0.25;
+        handBones.R_arm.rotation.x = 0.18;
       }
       if (handBones.L_wrist) {
-        handBones.L_wrist.rotation.z = -0.85;
-        handBones.L_wrist.rotation.y = 0.4;
+        handBones.L_wrist.rotation.z = -0.88;
+        handBones.L_wrist.rotation.y = 0.35;
       }
       if (handBones.R_wrist) {
-        handBones.R_wrist.rotation.z = 0.85;
-        handBones.R_wrist.rotation.y = -0.4;
+        handBones.R_wrist.rotation.z = 0.88;
+        handBones.R_wrist.rotation.y = -0.35;
       }
 
-      handsModel.rotation.set(0.24, Math.PI, 0);
+      handsModel.rotation.set(state.handPitch, Math.PI, 0);
       carGroup.add(handsModel);
 
       state.handsLoaded = true;
@@ -743,9 +786,10 @@
     turboGain.gain.setTargetAtTime(state.throttle * rpmNorm * 0.025, audioCtx.currentTime, 0.08);
   }
 
-  // --- УПРАВЛЕНИЕ И ПРЕСЕТЫ ГРАФИКИ ---
+  // --- УПРАВЛЕНИЕ, ВКЛАДКА "НАСТРОИТЬ" И ПРЕСЕТЫ ГРАФИКИ ---
   function bindHoldButton(id, key) {
     const el = document.getElementById(id);
+    if (!el) return;
     const setActive = (val) => {
       controls[key] = val;
       el.classList.toggle('active', val);
@@ -765,13 +809,73 @@
   bindHoldButton('btnBrake', 'brake');
   bindHoldButton('btnHandbrake', 'handbrake');
 
-  ['seatX', 'seatY', 'seatZ', 'handX', 'handY', 'handZ'].forEach((id) => {
+  // Связь ползунков с текстом значений
+  const sliderValueMap = {
+    seatX: ['valSeatX', (v) => v.toFixed(2)],
+    seatY: ['valSeatY', (v) => v.toFixed(2)],
+    seatZ: ['valSeatZ', (v) => v.toFixed(2)],
+    camFov: ['valFov', (v) => `${Math.round(v)}°`],
+    camPitch: ['valPitch', (v) => v.toFixed(2)],
+    handX: ['valHandX', (v) => v.toFixed(2)],
+    handY: ['valHandY', (v) => v.toFixed(2)],
+    handZ: ['valHandZ', (v) => v.toFixed(2)],
+    handPitch: ['valHandPitch', (v) => v.toFixed(2)]
+  };
+
+  Object.keys(sliderValueMap).forEach((id) => {
     const slider = document.getElementById(id);
     if (!slider) return;
     slider.addEventListener('input', () => {
-      state[id] = parseFloat(slider.value);
+      const val = parseFloat(slider.value);
+      state[id] = val;
+      const [labelId, fmt] = sliderValueMap[id];
+      const lbl = document.getElementById(labelId);
+      if (lbl) lbl.textContent = fmt(val);
+      if (id === 'camFov') {
+        camera.fov = val;
+        camera.updateProjectionMatrix();
+      }
     });
   });
+
+  // Переключение вкладок внутри боковой плашки "Настроить" (Камера / Вид / Руки)
+  const cockpitDrawer = document.getElementById('cockpitDrawer');
+  const btnCockpit = document.getElementById('btnCockpit');
+  const btnCloseDrawer = document.getElementById('btnCloseDrawer');
+
+  if (cockpitDrawer) {
+    cockpitDrawer.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cockpitDrawer.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        cockpitDrawer.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        const targetPane = document.getElementById(btn.dataset.tab);
+        if (targetPane) targetPane.classList.add('active');
+      });
+    });
+  }
+
+  function setDrawerOpen(open) {
+    state.drawerOpen = open;
+    if (cockpitDrawer) cockpitDrawer.classList.toggle('hidden', !open);
+    if (btnCockpit) btnCockpit.classList.toggle('active-toggle', open);
+    if (open && menuModal) {
+      menuModal.classList.add('hidden');
+      state.paused = false;
+    }
+  }
+
+  if (btnCockpit) {
+    btnCockpit.addEventListener('click', () => {
+      setDrawerOpen(!state.drawerOpen);
+    });
+  }
+
+  if (btnCloseDrawer) {
+    btnCloseDrawer.addEventListener('click', () => {
+      setDrawerOpen(false);
+    });
+  }
 
   function applyGraphicsPreset(preset) {
     state.gfx = preset;
@@ -779,7 +883,7 @@
     if (preset === 'min') {
       renderer.setPixelRatio(0.85);
       camera.far = 140;
-      mirrorInterval = 0; // отключаем рендер зеркал для максимального FPS
+      mirrorInterval = 0;
       snowNear.visible = false;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'med') {
@@ -822,18 +926,20 @@
       scene.background = skyNightTex;
       scene.fog.color = fogColorNight.clone();
       scene.fog.density = 0.011;
-      hemiLight.intensity = 0.32;
-      dirLight.intensity = 0.18;
-      cabinLight.intensity = 0.75;
+      hemiLight.intensity = 0.24;
+      dirLight.intensity = 0.14;
+      cabinLight.color.setHex(0xffe0b2);
+      cabinLight.intensity = 0.36;
       headlightLeft.intensity = 4.2;
       headlightRight.intensity = 4.2;
     } else {
       scene.background = skyDayTex;
       scene.fog.color = fogColorDay.clone();
       scene.fog.density = 0.0085;
-      hemiLight.intensity = 1.25;
-      dirLight.intensity = 1.2;
-      cabinLight.intensity = 1.15;
+      hemiLight.intensity = 0.78;
+      dirLight.intensity = 1.05;
+      cabinLight.color.setHex(0xffe8cc);
+      cabinLight.intensity = 0.26;
       headlightLeft.intensity = 0;
       headlightRight.intensity = 0;
     }
@@ -846,6 +952,7 @@
 
   const menuModal = document.getElementById('menuModal');
   document.getElementById('btnPause').addEventListener('click', () => {
+    setDrawerOpen(false);
     state.paused = true;
     menuModal.classList.remove('hidden');
   });
@@ -873,6 +980,12 @@
     applyGraphicsPreset(val);
   });
 
+  setupSegGroup('fpsGroup', (val) => {
+    state.showFps = val === 'on';
+    const fpsBlock = document.getElementById('fpsBlock');
+    if (fpsBlock) fpsBlock.style.display = state.showFps ? 'inline' : 'none';
+  });
+
   setupSegGroup('soundGroup', (val) => {
     state.soundEnabled = val === 'on';
   });
@@ -880,6 +993,36 @@
   // --- ФИЗИКА (ВПЕРЁД + ЗАДНИЙ ХОД R), РУЛЬ И РУКИ НА ОБОДЕ ---
   const camLocalOffset = new THREE.Vector3();
   const camWorldPos = new THREE.Vector3();
+
+  function updateHandsTransform(dt) {
+    if (!handsModel) return;
+    const targetHbAnim = controls.handbrake ? 1 : 0;
+    state.handbrakeAnim += (targetHbAnim - state.handbrakeAnim) * Math.min(1, dt * 15);
+
+    handsModel.position.set(
+      wheelCenter.x + 0.01 + state.handX,
+      wheelCenter.y - 0.14 + state.handY,
+      wheelCenter.z - 0.10 + state.handZ
+    );
+
+    handsModel.rotation.set(
+      state.handPitch,
+      Math.PI,
+      -state.steerVisual * 0.72 * (1 - state.handbrakeAnim * 0.5)
+    );
+
+    if (handBones.L_arm) {
+      handBones.L_arm.rotation.z = state.steerVisual * 0.35;
+    }
+    if (handBones.R_arm) {
+      handBones.R_arm.rotation.z = state.steerVisual * 0.35 * (1 - state.handbrakeAnim) - 0.52 * state.handbrakeAnim;
+      handBones.R_arm.rotation.x = state.handPitch * (1 - state.handbrakeAnim) - 0.35 * state.handbrakeAnim;
+      handBones.R_arm.rotation.y = 0.32 * state.handbrakeAnim;
+    }
+    if (handBones.R_elbow) {
+      handBones.R_elbow.rotation.z = 0.25 * state.handbrakeAnim;
+    }
+  }
 
   function updatePhysics(dt) {
     const prevThrottle = state.throttle;
@@ -987,7 +1130,7 @@
     carGroup.rotation.z = -state.steer * (Math.abs(state.speed) / maxSpeed) * 0.035;
     carGroup.rotation.x = (state.brake * 0.015) - (state.throttle * 0.01);
 
-    // 1. Вращаем руль E63 строго вокруг оси рулевой колонки
+    // 1. Вращаем руль E63 строго вокруг центральной оси рулевой колонки
     wheelSpinGroup.rotation.z = state.steerVisual * 2.2;
 
     // 2. Стрелка тахометра E63
@@ -996,34 +1139,8 @@
       rpmArrowNode.rotation.z = -rpmNorm * 3.8;
     }
 
-    // 3. 3D-руки на ободе руля (с учётом пользовательских ползунков handX, handY, handZ)
-    const targetHbAnim = controls.handbrake ? 1 : 0;
-    state.handbrakeAnim += (targetHbAnim - state.handbrakeAnim) * Math.min(1, dt * 15);
-
-    if (handsModel) {
-      handsModel.position.set(
-        wheelCenter.x + state.handX,
-        wheelCenter.y - 0.03 + state.handY,
-        wheelCenter.z + 0.14 + state.handZ
-      );
-      handsModel.rotation.set(
-        0.24,
-        Math.PI,
-        -state.steerVisual * 0.65 * (1 - state.handbrakeAnim * 0.5)
-      );
-
-      if (handBones.L_arm) {
-        handBones.L_arm.rotation.z = state.steerVisual * 0.4;
-      }
-      if (handBones.R_arm) {
-        handBones.R_arm.rotation.z = state.steerVisual * 0.4 * (1 - state.handbrakeAnim) - 0.52 * state.handbrakeAnim;
-        handBones.R_arm.rotation.x = 0.25 * (1 - state.handbrakeAnim) - 0.35 * state.handbrakeAnim;
-        handBones.R_arm.rotation.y = 0.32 * state.handbrakeAnim;
-      }
-      if (handBones.R_elbow) {
-        handBones.R_elbow.rotation.z = 0.25 * state.handbrakeAnim;
-      }
-    }
+    // 3. 3D-руки на ободе руля
+    updateHandsTransform(dt);
 
     // 4. Снегопад
     if (state.snowHeavy) {
@@ -1054,7 +1171,7 @@
     camera.position.set(state.x + camWorldPos.x, camWorldPos.y, state.z + camWorldPos.z);
 
     camera.rotation.y = state.heading - state.driftAngle * 0.28;
-    camera.rotation.x = -0.10;
+    camera.rotation.x = state.camPitch;
     camera.rotation.z = -state.steer * (Math.abs(state.speed) / maxSpeed) * 0.025;
 
     // Штурманские подсказки
@@ -1110,7 +1227,9 @@
     frameCount++;
     fpsTimer += dt;
     if (fpsTimer >= 0.5) {
-      fpsEl.textContent = `${Math.round(frameCount / fpsTimer)} FPS`;
+      if (state.showFps && fpsEl) {
+        fpsEl.textContent = `${Math.round(frameCount / fpsTimer)} FPS`;
+      }
       frameCount = 0;
       fpsTimer = 0;
     }
@@ -1124,21 +1243,14 @@
       speedEl.textContent = Math.round(Math.abs(state.speed) * 3.6);
       gearEl.textContent = state.gear;
     } else {
-      // В меню паузы сразу обновляем позицию камеры и рук в реальном времени!
       camLocalOffset.set(state.seatX, state.seatY, state.seatZ);
       camWorldPos.copy(camLocalOffset).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading);
       camera.position.set(state.x + camWorldPos.x, camWorldPos.y, state.z + camWorldPos.z);
-
-      if (handsModel) {
-        handsModel.position.set(
-          wheelCenter.x + state.handX,
-          wheelCenter.y - 0.03 + state.handY,
-          wheelCenter.z + 0.14 + state.handZ
-        );
-      }
+      camera.rotation.x = state.camPitch;
+      updateHandsTransform(dt);
     }
 
-    // Рендер живых зеркал в зависимости от выбранного качества графики
+    // Рендер живых зеркал
     if (mirrorMeshes.length > 0 && mirrorInterval > 0) {
       mirrorToggle = (mirrorToggle + 1) % mirrorInterval;
       if (mirrorToggle === 0) {
