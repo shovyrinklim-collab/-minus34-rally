@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>-34° Rally — AMG E63 S</title>
+  <title>-34° Rally</title>
   <style>
     * {
       box-sizing: border-box;
@@ -14,570 +14,691 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
     }
+
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #070a0f;
+      background: #060b14;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      color: #fff;
-      touch-action: none;
+      color: #f1f5f9;
     }
+
     #gameCanvas {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
       display: block;
+      z-index: 1;
     }
 
-    #hud {
+    .hidden {
+      display: none !important;
+    }
+
+    #toastBox {
       position: fixed;
-      inset: 0;
+      top: max(62px, calc(env(safe-area-inset-top) + 46px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(10, 16, 28, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+      font-size: 13px;
+      font-weight: 700;
       pointer-events: none;
-      padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.25s ease;
     }
 
-    .top-bar {
+    #toastBox.show {
+      opacity: 1;
+    }
+
+    /* Верхний HUD */
+    .hud-top {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 20;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 12px;
+      pointer-events: none;
     }
 
-    .telemetry-box {
-      background: rgba(10, 14, 22, 0.58);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 14px;
-      padding: 8px 14px;
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
     }
-    .telemetry-main {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
+
+    .pill {
+      background: rgba(8, 13, 24, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 11px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e2e8f0;
       font-variant-numeric: tabular-nums;
     }
-    .telemetry-sub {
-      font-size: 11px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.72);
-      margin-top: 2px;
-      letter-spacing: 0.6px;
+
+    .pill-temp {
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.35);
     }
 
-    .pacenote-box {
-      background: rgba(12, 16, 26, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+    #fpsVal {
+      color: #4ade80;
+    }
+
+    .top-btn {
+      background: rgba(8, 13, 24, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 16px;
-      padding: 8px 22px;
-      text-align: center;
-      min-width: 170px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-      transition: transform 0.15s ease, border-color 0.2s ease;
-    }
-    .pacenote-box.danger {
-      border-color: rgba(255, 65, 85, 0.85);
-      transform: scale(1.04);
-    }
-    .pacenote-box.snowdrift {
-      border-color: rgba(56, 189, 248, 0.9);
-    }
-    .pacenote-dir {
-      font-size: 19px;
-      font-weight: 800;
-      color: #fff;
-    }
-    .pacenote-speed {
+      border-radius: 11px;
+      padding: 7px 11px;
+      color: #f8fafc;
       font-size: 12px;
+      font-weight: 700;
+    }
+
+    .top-btn.active-toggle {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+
+    /* Штурман */
+    #pacenoteBox {
+      position: fixed;
+      top: max(52px, calc(env(safe-area-inset-top) + 40px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      background: rgba(8, 13, 24, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 14px;
+      padding: 6px 16px;
+      text-align: center;
+      pointer-events: none;
+      min-width: 170px;
+    }
+
+    #pacenoteBox.danger {
+      border-color: #f59e0b;
+      background: rgba(69, 26, 3, 0.84);
+    }
+
+    #pacenoteBox.snowdrift {
+      border-color: #ef4444;
+      background: rgba(69, 10, 10, 0.86);
+    }
+
+    #pacenoteDir {
+      font-size: 15px;
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    #pacenoteSpeed {
+      font-size: 11px;
       font-weight: 600;
-      color: #ff4d5e;
+      color: #94a3b8;
       margin-top: 1px;
     }
 
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      pointer-events: auto;
-    }
-    .icon-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      background: rgba(12, 16, 26, 0.68);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #fff;
-      font-size: 17px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-    .pill-btn {
-      width: auto;
-      height: 42px;
-      padding: 0 14px;
-      border-radius: 21px;
-      font-size: 13px;
-      font-weight: 700;
-      gap: 6px;
-    }
-    .icon-btn.active-toggle {
-      background: #e11d48;
-      border-color: #fb7185;
-    }
-    .icon-btn:active {
-      transform: scale(0.92);
-    }
-
-    #toastStatus {
+    /* Приборка */
+    .dash-panel {
       position: fixed;
-      top: max(68px, calc(env(safe-area-inset-top) + 56px));
+      bottom: max(14px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(10, 14, 22, 0.78);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #38bdf8;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 14px;
-      border-radius: 20px;
-      z-index: 20;
+      z-index: 18;
+      background: rgba(8, 13, 24, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
       pointer-events: none;
-      transition: opacity 0.4s ease;
-    }
-    #toastStatus.hidden {
-      opacity: 0;
     }
 
-    .bottom-area {
+    #gearVal {
+      width: 38px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .speed-overlay {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-      padding-left: 6px;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
-    }
-    .gear-badge {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      background: rgba(220, 38, 38, 0.9);
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
-      display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 900;
+      color: #38bdf8;
     }
-    .speed-num {
-      font-size: 38px;
+
+    .speed-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    #speedVal {
+      font-size: 28px;
       font-weight: 900;
       line-height: 1;
       font-variant-numeric: tabular-nums;
+      color: #ffffff;
     }
+
     .speed-unit {
-      font-size: 12px;
+      font-size: 10px;
       font-weight: 700;
-      color: rgba(255, 255, 255, 0.8);
+      color: #94a3b8;
     }
 
-    .controls-row {
+    /* Управление */
+    .controls-left {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: max(14px, env(safe-area-inset-left));
+      z-index: 20;
       display: flex;
-      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .controls-right {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 20;
+      display: flex;
       align-items: flex-end;
-      pointer-events: auto;
-    }
-
-    .steer-group, .pedal-group {
-      display: flex;
       gap: 10px;
     }
 
     .ctrl-btn {
-      width: 78px;
-      height: 78px;
-      border-radius: 20px;
-      background: rgba(14, 18, 28, 0.56);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1.5px solid rgba(255, 255, 255, 0.2);
-      color: #fff;
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      background: rgba(10, 16, 28, 0.65);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 800;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      font-size: 20px;
-      font-weight: 800;
-      transition: background 0.08s, transform 0.08s, border-color 0.08s;
-      touch-action: none;
     }
-    .ctrl-btn span {
-      font-size: 11px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.8);
-    }
+
     .ctrl-btn.active {
-      background: rgba(255, 255, 255, 0.25);
-      border-color: #fff;
+      background: rgba(56, 189, 248, 0.42);
+      border-color: #38bdf8;
       transform: scale(0.95);
     }
-    #btnHandbrake.active {
-      background: rgba(239, 68, 68, 0.55);
-      border-color: #ff4d5e;
-    }
-    #btnGas.active {
-      background: rgba(16, 185, 129, 0.45);
-      border-color: #34d399;
-    }
-    #btnBrake.active {
-      background: rgba(245, 158, 11, 0.45);
-      border-color: #fbbf24;
+
+    #btnHandbrake {
+      width: 58px;
+      height: 68px;
+      font-size: 12px;
+      border-color: rgba(251, 191, 36, 0.45);
     }
 
-    /* ПОЛУПРОЗРАЧНАЯ БОКОВАЯ ПЛАШКА ДЛЯ НАСТРОЙКИ КАМЕРЫ И ВИДА */
+    #btnHandbrake.active {
+      background: rgba(245, 158, 11, 0.45);
+      border-color: #f59e0b;
+    }
+
+    #btnBrake {
+      width: 68px;
+      height: 84px;
+      font-size: 12px;
+      border-color: rgba(239, 68, 68, 0.55);
+    }
+
+    #btnBrake.active {
+      background: rgba(239, 68, 68, 0.45);
+      border-color: #ef4444;
+    }
+
+    #btnGas {
+      width: 74px;
+      height: 112px;
+      font-size: 13px;
+      border-color: rgba(34, 197, 94, 0.55);
+    }
+
+    #btnGas.active {
+      background: rgba(34, 197, 94, 0.45);
+      border-color: #22c55e;
+    }
+
+    /* Панель "Настроить" */
     #cockpitDrawer {
       position: fixed;
-      top: max(62px, calc(env(safe-area-inset-top) + 50px));
-      right: max(14px, env(safe-area-inset-right));
-      bottom: max(98px, calc(env(safe-area-inset-bottom) + 86px));
-      width: 264px;
-      background: rgba(10, 14, 22, 0.46);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 20px;
-      padding: 12px 14px;
+      top: max(52px, calc(env(safe-area-inset-top) + 40px));
+      right: max(12px, env(safe-area-inset-right));
       z-index: 40;
+      width: min(275px, 86vw);
+      max-height: 76vh;
       overflow-y: auto;
-      pointer-events: auto;
-      touch-action: pan-y;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-    }
-    #cockpitDrawer.hidden {
-      display: none;
-    }
-    .drawer-header {
+      background: rgba(10, 16, 28, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 12px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-    }
-    .drawer-title {
-      font-size: 13px;
-      font-weight: 800;
-      color: #fff;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.7);
-    }
-    .drawer-close {
-      background: rgba(255, 255, 255, 0.16);
-      border: none;
-      color: #fff;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .tabs-row {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .tab-btn {
-      flex: 1;
-      padding: 6px 4px;
-      border-radius: 9px;
-      background: rgba(10, 14, 22, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: rgba(255, 255, 255, 0.85);
+      flex-direction: column;
+      gap: 10px;
       font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-    .tab-btn.active {
-      background: #e11d48;
-      border-color: #fb7185;
-      color: #fff;
-    }
-    .tab-pane {
-      display: none;
-    }
-    .tab-pane.active {
-      display: block;
-    }
-    .slider-item {
-      margin-bottom: 9px;
-      background: rgba(10, 14, 22, 0.32);
-      padding: 6px 8px;
-      border-radius: 10px;
-    }
-    .slider-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      font-weight: 700;
-      color: #fff;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
-      margin-bottom: 4px;
-    }
-    .slider-item input[type="range"] {
-      width: 100%;
-      accent-color: #e11d48;
-      touch-action: pan-x;
     }
 
-    /* ОБЩЕЕ МЕНЮ ПАУЗЫ (ГРАФИКА, ЗВУК И FPS) */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(5, 8, 15, 0.82);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 50;
-      padding: 14px;
-      pointer-events: auto;
-      touch-action: auto;
-    }
-    .modal-backdrop.hidden {
-      display: none;
-    }
-    .modal-card {
-      width: 100%;
-      max-width: 460px;
-      background: linear-gradient(160deg, rgba(22, 28, 42, 0.97), rgba(10, 14, 22, 0.99));
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 24px;
-      padding: 20px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
-    .modal-title {
-      font-size: 19px;
-      font-weight: 900;
-      margin-bottom: 10px;
-    }
-    .setting-row {
+    .drawer-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 13px;
-      font-weight: 600;
-      gap: 10px;
+      font-weight: 800;
+      color: #38bdf8;
     }
-    .setting-row.col {
-      flex-direction: column;
-      align-items: stretch;
+
+    .drawer-tabs {
+      display: flex;
       gap: 6px;
     }
-    .setting-row:last-of-type {
-      border-bottom: none;
-    }
-    .seg-btns {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-    .seg-btn {
-      padding: 7px 10px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #fff;
+
+    .tab-btn {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(30, 41, 59, 0.7);
+      color: #cbd5e1;
       font-size: 11px;
       font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
     }
-    .seg-btn.selected {
-      background: #e11d48;
-      border-color: #fb7185;
+
+    .tab-btn.active {
+      background: #38bdf8;
+      color: #06101d;
+      border-color: #38bdf8;
     }
-    .primary-btn {
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      color: #cbd5e1;
+      font-size: 11px;
+    }
+
+    .slider-row input[type="range"] {
       width: 100%;
-      margin-top: 14px;
-      padding: 13px;
-      border-radius: 16px;
-      border: none;
-      background: linear-gradient(135deg, #e11d48, #be123c);
-      color: #fff;
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-      cursor: pointer;
-      touch-action: manipulation;
+      accent-color: #38bdf8;
     }
-    #modelStatus {
-      margin-top: 8px;
-      font-size: 12px;
-      font-weight: 600;
+
+    .drawer-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .mini-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(30, 41, 59, 0.85);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .mini-btn.primary {
+      background: #38bdf8;
+      color: #04101d;
+      border-color: #38bdf8;
+    }
+
+    /* Главное меню в стиле -34° RALLY (слева панель, справа живой салон и трасса) */
+    #menuModal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: linear-gradient(90deg, rgba(5, 10, 18, 0.92) 0%, rgba(7, 14, 26, 0.72) 52%, rgba(7, 14, 26, 0.18) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    }
+
+    .menu-card {
+      width: min(390px, 92vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: rgba(10, 17, 30, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(125, 211, 252, 0.25);
+      border-left: 4px solid #38bdf8;
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .rally-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+    }
+
+    .game-title {
+      font-size: 30px;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 1px;
+      line-height: 1;
+      color: #ffffff;
+    }
+
+    .game-title span {
       color: #38bdf8;
-      text-align: center;
+    }
+
+    .game-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-top: 4px;
+    }
+
+    .temp-tag {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+
+    #modelStatus {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fbbf24;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 10px;
+      border-radius: 9px;
+    }
+
+    .menu-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-start {
+      flex: 2;
+      padding: 13px;
+      border: none;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #03101c;
+      font-size: 15px;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    .btn-restart {
+      flex: 1.2;
+      padding: 13px 10px;
+      border: 1.5px solid rgba(239, 68, 68, 0.65);
+      border-radius: 11px;
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .btn-restart:active {
+      background: rgba(239, 68, 68, 0.45);
+      transform: scale(0.97);
+    }
+
+    .settings-divider {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .setting-block {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .setting-inline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .seg-group {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(30, 41, 59, 0.78);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .seg-btn.selected {
+      background: #38bdf8;
+      color: #05101d;
+      border-color: #38bdf8;
     }
   </style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
-  <div id="toastStatus">Загрузка Mercedes-AMG E63...</div>
+  <div id="toastBox"></div>
 
-  <div id="hud">
-    <div class="top-bar">
-      <div class="telemetry-box">
-        <div class="telemetry-main"><span id="distVal">0 м</span> &nbsp;<span id="timeVal">0:00.00</span></div>
-        <div class="telemetry-sub"><span id="modeLabel">ДЕНЬ</span> • −34°<span id="fpsBlock"> • <span id="fpsVal">60 FPS</span></span></div>
-      </div>
-
-      <div class="pacenote-box" id="pacenoteBox">
-        <div class="pacenote-dir" id="pacenoteDir">Прямо</div>
-        <div class="pacenote-speed" id="pacenoteSpeed">Полный газ</div>
-      </div>
-
-      <div class="top-actions">
-        <button class="icon-btn pill-btn" id="btnCockpit" title="Настроить вид и камеру">🎛 Настроить</button>
-        <button class="icon-btn" id="btnDayNight" title="День/Ночь">🌙</button>
-        <button class="icon-btn" id="btnWeather" title="Снегопад">🌨️</button>
-        <button class="icon-btn" id="btnPause" title="Настройки">⏸</button>
-      </div>
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill pill-temp">❄ -34°C</div>
+      <div class="pill"><span id="distVal">0.00</span> км</div>
+      <div class="pill"><span id="timeVal">0:00.00</span></div>
+      <div class="pill" id="fpsBlock"><span id="fpsVal">60 FPS</span></div>
     </div>
 
-    <div class="bottom-area">
-      <div class="speed-overlay">
-        <span class="gear-badge" id="gearVal">1</span>
-        <span class="speed-num" id="speedVal">0</span>
-        <span class="speed-unit">км/ч</span>
-      </div>
-
-      <div class="controls-row">
-        <div class="steer-group">
-          <button class="ctrl-btn" id="btnLeft">‹<span>Влево</span></button>
-          <button class="ctrl-btn" id="btnRight">›<span>Вправо</span></button>
-        </div>
-
-        <div class="pedal-group">
-          <button class="ctrl-btn" id="btnHandbrake">(P)<span>Ручник</span></button>
-          <button class="ctrl-btn" id="btnBrake">⌄<span>Тормоз</span></button>
-          <button class="ctrl-btn" id="btnGas">⌃<span>Газ</span></button>
-        </div>
-      </div>
+    <div class="hud-group">
+      <button class="top-btn" id="btnDayNight">🌙</button>
+      <span class="hidden" id="modeLabel">ДЕНЬ</span>
+      <button class="top-btn" id="btnWeather">❄️</button>
+      <button class="top-btn" id="btnCockpit">Настроить</button>
+      <button class="top-btn" id="btnPause">Меню</button>
     </div>
   </div>
 
-  <!-- ПОЛУПРОЗРАЧНАЯ БОКОВАЯ ПЛАШКА СПРАВА: НАСТРОЙКА ПОСАДКИ И ВИДА -->
+  <div id="pacenoteBox">
+    <div id="pacenoteDir">Прямо</div>
+    <div id="pacenoteSpeed">Полный газ</div>
+  </div>
+
+  <div class="dash-panel">
+    <div id="gearVal">1</div>
+    <div class="speed-wrap">
+      <div id="speedVal">0</div>
+      <div class="speed-unit">КМ/Ч</div>
+    </div>
+  </div>
+
+  <div class="controls-left">
+    <button class="ctrl-btn" id="btnLeft">◀</button>
+    <button class="ctrl-btn" id="btnRight">▶</button>
+  </div>
+
+  <div class="controls-right">
+    <button class="ctrl-btn" id="btnHandbrake">РУЧНИК</button>
+    <button class="ctrl-btn" id="btnBrake"><span>ТОРМОЗ</span><span style="font-size:10px;opacity:0.75;">/ R</span></button>
+    <button class="ctrl-btn" id="btnGas">ГАЗ</button>
+  </div>
+
   <div id="cockpitDrawer" class="hidden">
-    <div class="drawer-header">
-      <span class="drawer-title">Настроить камеру и вид</span>
-      <button class="drawer-close" id="btnCloseDrawer">✕</button>
+    <div class="drawer-head">
+      <span>Настройка салона</span>
+      <button class="top-btn" id="btnCloseDrawer" style="padding:3px 8px;">✕</button>
     </div>
 
-    <div class="tabs-row">
-      <button class="tab-btn active" data-tab="tabSeat">Камера</button>
-      <button class="tab-btn" data-tab="tabView">Вид</button>
+    <div class="drawer-tabs">
+      <button class="tab-btn active" data-tab="tabSeat">Посадка</button>
+      <button class="tab-btn" data-tab="tabCam">Обзор</button>
     </div>
 
     <div class="tab-pane active" id="tabSeat">
-      <div class="slider-item">
-        <div class="slider-label"><span>Влево / Вправо</span><span id="valSeatX">-0.37</span></div>
-        <input type="range" id="seatX" min="-0.70" max="0.70" step="0.01" value="-0.37" />
+      <div class="slider-row">
+        <label><span>Влево / Вправо (X)</span><span id="valSeatX">-0.37</span></label>
+        <input type="range" id="seatX" min="-0.80" max="0.80" step="0.01" value="-0.37" />
       </div>
-      <div class="slider-item">
-        <div class="slider-label"><span>Высота глаз</span><span id="valSeatY">1.09</span></div>
-        <input type="range" id="seatY" min="0.85" max="1.45" step="0.01" value="1.09" />
+      <div class="slider-row">
+        <label><span>Высота (Y)</span><span id="valSeatY">1.09</span></label>
+        <input type="range" id="seatY" min="0.60" max="1.60" step="0.01" value="1.09" />
       </div>
-      <div class="slider-item">
-        <div class="slider-label"><span>Вперёд / Назад</span><span id="valSeatZ">-0.22</span></div>
-        <input type="range" id="seatZ" min="-0.55" max="0.55" step="0.01" value="-0.22" />
+      <div class="slider-row">
+        <label><span>Вперёд / Назад (Z)</span><span id="valSeatZ">-0.22</span></label>
+        <input type="range" id="seatZ" min="-0.90" max="0.60" step="0.01" value="-0.22" />
       </div>
     </div>
 
-    <div class="tab-pane" id="tabView">
-      <div class="slider-item">
-        <div class="slider-label"><span>Угол обзора (FOV)</span><span id="valFov">66°</span></div>
-        <input type="range" id="camFov" min="48" max="88" step="1" value="66" />
+    <div class="tab-pane" id="tabCam">
+      <div class="slider-row">
+        <label><span>Угол обзора (FOV)</span><span id="valFov">66°</span></label>
+        <input type="range" id="camFov" min="45" max="95" step="1" value="66" />
       </div>
-      <div class="slider-item">
-        <div class="slider-label"><span>Наклон вверх / вниз</span><span id="valPitch">-0.10</span></div>
-        <input type="range" id="camPitch" min="-0.35" max="0.20" step="0.01" value="-0.10" />
+      <div class="slider-row">
+        <label><span>Наклон взгляда (Pitch)</span><span id="valPitch">-0.10</span></label>
+        <input type="range" id="camPitch" min="-0.45" max="0.30" step="0.01" value="-0.10" />
       </div>
+    </div>
+
+    <div class="drawer-actions">
+      <button class="mini-btn" id="btnResetCam">Сброс</button>
+      <button class="mini-btn primary" id="btnCopyCam">Скопировать</button>
     </div>
   </div>
 
-  <!-- Меню паузы (Графика, Звук и Показ FPS) -->
-  <div class="modal-backdrop hidden" id="menuModal">
-    <div class="modal-card">
-      <div class="modal-title">Настройки игры</div>
+  <!-- Главное меню / Настройки во время заезда -->
+  <div id="menuModal">
+    <div class="menu-card">
+      <div class="rally-header">
+        <div>
+          <div class="game-title"><span>-34°</span> RALLY</div>
+          <div class="game-sub">Mercedes-AMG E63 Brabus 800</div>
+        </div>
+        <div class="temp-tag">ЗИМНИК</div>
+      </div>
 
-      <div class="setting-row col">
-        <span>Качество графики</span>
-        <div class="seg-btns" id="gfxGroup">
-          <button class="seg-btn" data-val="min">Минимум</button>
-          <button class="seg-btn" data-val="med">Среднее</button>
-          <button class="seg-btn selected" data-val="high">Высокое</button>
-          <button class="seg-btn" data-val="max">Максимум</button>
-          <button class="seg-btn" data-val="ultra">Ультра высокие</button>
+      <div id="modelStatus">Загрузка Mercedes-AMG E63...</div>
+
+      <div class="menu-buttons">
+        <button class="btn-start" id="btnStart">В РЕЙС</button>
+        <button class="btn-restart hidden" id="btnRestart">↻ РЕСТАРТ</button>
+      </div>
+
+      <div class="settings-divider">Настройки</div>
+
+      <div class="setting-block">
+        <span>Графика</span>
+        <div class="seg-group" id="gfxGroup">
+          <button class="seg-btn" data-val="min">Мин</button>
+          <button class="seg-btn" data-val="med">Средн</button>
+          <button class="seg-btn selected" data-val="high">Высок</button>
+          <button class="seg-btn" data-val="max">Макс</button>
+          <button class="seg-btn" data-val="ultra">Ультра</button>
         </div>
       </div>
 
-      <div class="setting-row">
-        <span>Показать FPS</span>
-        <div class="seg-btns" id="fpsGroup">
-          <button class="seg-btn selected" data-val="on">Вкл</button>
-          <button class="seg-btn" data-val="off">Выкл</button>
+      <div class="setting-inline">
+        <span>Счётчик FPS</span>
+        <div class="seg-group" id="fpsGroup">
+          <button class="seg-btn selected" data-val="on">ВКЛ</button>
+          <button class="seg-btn" data-val="off">ВЫКЛ</button>
         </div>
       </div>
 
-      <div class="setting-row">
+      <div class="setting-inline">
         <span>Звук V8 Biturbo</span>
-        <div class="seg-btns" id="soundGroup">
-          <button class="seg-btn selected" data-val="on">Вкл</button>
-          <button class="seg-btn" data-val="off">Выкл</button>
+        <div class="seg-group" id="soundGroup">
+          <button class="seg-btn selected" data-val="on">ВКЛ</button>
+          <button class="seg-btn" data-val="off">ВЫКЛ</button>
         </div>
       </div>
-
-      <div id="modelStatus">3D-модель подключена</div>
-      <button class="primary-btn" id="btnStart">ПРОДОЛЖИТЬ</button>
     </div>
   </div>
 
-  <script>
-    function showToast(msg, autoHide) {
-      var t = document.getElementById('toastStatus');
-      if (!t) return;
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      if (autoHide) {
-        setTimeout(function() { t.classList.add('hidden'); }, 2500);
-      }
-    }
-    window.addEventListener('error', function(e) {
-      showToast('Ошибка: ' + (e.message || 'сбой скрипта'), false);
-    });
-  </script>
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
   <script src="game.js"></script>
