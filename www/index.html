@@ -121,9 +121,12 @@
       cursor: pointer;
       touch-action: manipulation;
     }
+    .icon-btn.active-toggle {
+      background: #e11d48;
+      border-color: #fb7185;
+    }
     .icon-btn:active {
       transform: scale(0.92);
-      background: rgba(255, 255, 255, 0.2);
     }
 
     #toastStatus {
@@ -237,7 +240,98 @@
       border-color: #fbbf24;
     }
 
-    /* Меню паузы и настроек */
+    /* ОТДЕЛЬНАЯ БОКОВАЯ ПЛАШКА СПРАВА ДЛЯ НАСТРОЙКИ КОКПИТА В РЕАЛЬНОМ ВРЕМЕНИ */
+    #cockpitDrawer {
+      position: fixed;
+      top: max(62px, calc(env(safe-area-inset-top) + 50px));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(98px, calc(env(safe-area-inset-bottom) + 86px));
+      width: 268px;
+      background: rgba(10, 14, 22, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 20px;
+      padding: 12px 14px;
+      z-index: 40;
+      overflow-y: auto;
+      pointer-events: auto;
+      touch-action: pan-y;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    }
+    #cockpitDrawer.hidden {
+      display: none;
+    }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .drawer-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .drawer-close {
+      background: rgba(255, 255, 255, 0.12);
+      border: none;
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tabs-row {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 6px 4px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .tab-btn.active {
+      background: #e11d48;
+      border-color: #fb7185;
+      color: #fff;
+    }
+    .tab-pane {
+      display: none;
+    }
+    .tab-pane.active {
+      display: block;
+    }
+    .slider-item {
+      margin-bottom: 9px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 3px;
+    }
+    .slider-item input[type="range"] {
+      width: 100%;
+      accent-color: #e11d48;
+      touch-action: pan-x;
+    }
+
+    /* ОБЩЕЕ МЕНЮ ПАУЗЫ (ГРАФИКА, ЗВУК И FPS) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -257,34 +351,23 @@
     }
     .modal-card {
       width: 100%;
-      max-width: 500px;
-      max-height: 92vh;
-      overflow-y: auto;
+      max-width: 460px;
       background: linear-gradient(160deg, rgba(22, 28, 42, 0.97), rgba(10, 14, 22, 0.99));
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 24px;
-      padding: 18px 20px;
+      padding: 20px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
     .modal-title {
       font-size: 19px;
       font-weight: 900;
-      margin-bottom: 8px;
-    }
-    .section-label {
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.7px;
-      color: #94a3b8;
-      margin-top: 10px;
-      margin-bottom: 4px;
+      margin-bottom: 10px;
     }
     .setting-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 7px 0;
+      padding: 8px 0;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 13px;
       font-weight: 600;
@@ -304,7 +387,7 @@
       gap: 5px;
     }
     .seg-btn {
-      padding: 7px 9px;
+      padding: 7px 10px;
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -317,11 +400,6 @@
     .seg-btn.selected {
       background: #e11d48;
       border-color: #fb7185;
-    }
-    input[type="range"] {
-      width: 155px;
-      accent-color: #e11d48;
-      touch-action: pan-x;
     }
     .primary-btn {
       width: 100%;
@@ -354,7 +432,7 @@
     <div class="top-bar">
       <div class="telemetry-box">
         <div class="telemetry-main"><span id="distVal">0 м</span> &nbsp;<span id="timeVal">0:00.00</span></div>
-        <div class="telemetry-sub"><span id="modeLabel">ДЕНЬ</span> • −34° • <span id="fpsVal">60 FPS</span></div>
+        <div class="telemetry-sub"><span id="modeLabel">ДЕНЬ</span> • −34°<span id="fpsBlock"> • <span id="fpsVal">60 FPS</span></span></div>
       </div>
 
       <div class="pacenote-box" id="pacenoteBox">
@@ -363,6 +441,7 @@
       </div>
 
       <div class="top-actions">
+        <button class="icon-btn" id="btnCockpit" title="Настройка кокпита">🎛</button>
         <button class="icon-btn" id="btnDayNight" title="День/Ночь">🌙</button>
         <button class="icon-btn" id="btnWeather" title="Снегопад">🌨️</button>
         <button class="icon-btn" id="btnPause" title="Настройки">⏸</button>
@@ -391,12 +470,70 @@
     </div>
   </div>
 
-  <!-- Меню паузы и настроек -->
+  <!-- БОКОВАЯ ПЛАШКА СПРАВА: НАСТРОЙКА ПОСАДКИ / ВИДА / РУК ВЖИВУЮ -->
+  <div id="cockpitDrawer" class="hidden">
+    <div class="drawer-header">
+      <span class="drawer-title">Настройка кокпита</span>
+      <button class="drawer-close" id="btnCloseDrawer">✕</button>
+    </div>
+
+    <div class="tabs-row">
+      <button class="tab-btn active" data-tab="tabSeat">Посадка</button>
+      <button class="tab-btn" data-tab="tabView">Вид</button>
+      <button class="tab-btn" data-tab="tabHands">Руки</button>
+    </div>
+
+    <div class="tab-pane active" id="tabSeat">
+      <div class="slider-item">
+        <div class="slider-label"><span>Влево / Вправо</span><span id="valSeatX">-0.37</span></div>
+        <input type="range" id="seatX" min="-0.70" max="0.70" step="0.01" value="-0.37" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-label"><span>Высота глаз</span><span id="valSeatY">1.09</span></div>
+        <input type="range" id="seatY" min="0.85" max="1.45" step="0.01" value="1.09" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-label"><span>Вперёд / Назад</span><span id="valSeatZ">-0.22</span></div>
+        <input type="range" id="seatZ" min="-0.55" max="0.55" step="0.01" value="-0.22" />
+      </div>
+    </div>
+
+    <div class="tab-pane" id="tabView">
+      <div class="slider-item">
+        <div class="slider-label"><span>Угол обзора (FOV)</span><span id="valFov">66°</span></div>
+        <input type="range" id="camFov" min="48" max="88" step="1" value="66" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-label"><span>Наклон вверх / вниз</span><span id="valPitch">-0.10</span></div>
+        <input type="range" id="camPitch" min="-0.35" max="0.20" step="0.01" value="-0.10" />
+      </div>
+    </div>
+
+    <div class="tab-pane" id="tabHands">
+      <div class="slider-item">
+        <div class="slider-label"><span>Влево / Вправо</span><span id="valHandX">0.00</span></div>
+        <input type="range" id="handX" min="-0.40" max="0.40" step="0.01" value="0.00" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-label"><span>Вверх / Вниз</span><span id="valHandY">0.00</span></div>
+        <input type="range" id="handY" min="-0.40" max="0.40" step="0.01" value="0.00" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-label"><span>Ближе / Дальше</span><span id="valHandZ">0.00</span></div>
+        <input type="range" id="handZ" min="-0.40" max="0.40" step="0.01" value="0.00" />
+      </div>
+      <div class="slider-item">
+        <div class="slider-label"><span>Наклон рук</span><span id="valHandPitch">0.24</span></div>
+        <input type="range" id="handPitch" min="-0.60" max="0.80" step="0.02" value="0.24" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Меню паузы (Графика, Звук и Показ FPS) -->
   <div class="modal-backdrop hidden" id="menuModal">
     <div class="modal-card">
-      <div class="modal-title">Настройки кокпита и графики</div>
+      <div class="modal-title">Настройки игры</div>
 
-      <div class="section-label">Графика и звук</div>
       <div class="setting-row col">
         <span>Качество графики</span>
         <div class="seg-btns" id="gfxGroup">
@@ -409,39 +546,19 @@
       </div>
 
       <div class="setting-row">
-        <span>Звук V8 Biturbo</span>
-        <div class="seg-btns" id="soundGroup">
+        <span>Показать FPS</span>
+        <div class="seg-btns" id="fpsGroup">
           <button class="seg-btn selected" data-val="on">Вкл</button>
           <button class="seg-btn" data-val="off">Выкл</button>
         </div>
       </div>
 
-      <div class="section-label">Посадка водителя</div>
       <div class="setting-row">
-        <span>Влево / Вправо</span>
-        <input type="range" id="seatX" min="-0.7" max="0.7" step="0.01" value="-0.37" />
-      </div>
-      <div class="setting-row">
-        <span>Высота глаз</span>
-        <input type="range" id="seatY" min="0.85" max="1.45" step="0.01" value="1.09" />
-      </div>
-      <div class="setting-row">
-        <span>Вперёд / Назад</span>
-        <input type="range" id="seatZ" min="-0.5" max="0.6" step="0.01" value="-0.22" />
-      </div>
-
-      <div class="section-label">Положение рук у руля</div>
-      <div class="setting-row">
-        <span>Руки: Влево / Вправо</span>
-        <input type="range" id="handX" min="-0.35" max="0.35" step="0.01" value="0.00" />
-      </div>
-      <div class="setting-row">
-        <span>Руки: Вверх / Вниз</span>
-        <input type="range" id="handY" min="-0.35" max="0.35" step="0.01" value="0.00" />
-      </div>
-      <div class="setting-row">
-        <span>Руки: Ближе / Дальше</span>
-        <input type="range" id="handZ" min="-0.35" max="0.35" step="0.01" value="0.00" />
+        <span>Звук V8 Biturbo</span>
+        <div class="seg-btns" id="soundGroup">
+          <button class="seg-btn selected" data-val="on">Вкл</button>
+          <button class="seg-btn" data-val="off">Выкл</button>
+        </div>
       </div>
 
       <div id="modelStatus">3D-модели подключены</div>
