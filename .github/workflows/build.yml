@@ -15,25 +15,36 @@ jobs:
 
       - name: Prepare offline Three.js, GLTFLoader & 3D Models
         run: |
-          mkdir -p www
+          mkdir -p www/track
           npm install three@0.128.0 --no-save
           cp node_modules/three/build/three.min.js www/three.min.js
           cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
 
-          # Находим модель Mercedes E63 независимо от регистра букв
+          # Находим модель Mercedes E63
           E63_FILE=$(find . -maxdepth 2 -iname "*mercedes*" -o -iname "*e63*.glb" | head -n 1)
           if [ -n "$E63_FILE" ] && [ "$E63_FILE" != "./www/e63.glb" ]; then
             cp -f "$E63_FILE" www/e63.glb
           fi
 
-          # Находим модель трассы (любой другой .glb кроме e63.glb и fps_arms.glb)
-          TRACK_FILE=$(find . -maxdepth 2 -iname "*.glb" ! -iname "e63.glb" ! -iname "*mercedes*" ! -iname "*fps_arms*" | head -n 1)
-          if [ -n "$TRACK_FILE" ] && [ "$TRACK_FILE" != "./www/track.glb" ]; then
-            cp -f "$TRACK_FILE" www/track.glb
+          # Распаковываем архив трассы (burnout_dominator_bushido_peak.zip) в www/track/
+          TRACK_ZIP=$(find . -maxdepth 2 -iname "*burnout*.zip" -o -iname "*track*.zip" | head -n 1)
+          if [ -n "$TRACK_ZIP" ]; then
+            echo "Распаковываю архив трассы: $TRACK_ZIP"
+            unzip -oq "$TRACK_ZIP" -d www/track/
+            rm -f "$TRACK_ZIP"
           fi
 
-          echo "Содержимое папки www перед сборкой:"
-          ls -lh www/
+          # На случай если залит одиночный .glb/.gltf файл трассы
+          TRACK_FILE=$(find . -maxdepth 2 \( -iname "*.glb" -o -iname "*.gltf" \) ! -iname "*e63*" ! -iname "*mercedes*" ! -iname "*fps_arms*" | head -n 1)
+          if [ -n "$TRACK_FILE" ]; then
+            EXT="${TRACK_FILE##*.}"
+            cp -f "$TRACK_FILE" "www/track.${EXT}"
+          fi
+
+          echo "Содержимое www:"
+          ls -la www/
+          echo "Содержимое www/track:"
+          ls -la www/track/
 
       - name: Build Native Swift WebKit IPA
         run: |
