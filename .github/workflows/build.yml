@@ -13,22 +13,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare offline Three.js & GLTFLoader
+      - name: Prepare offline Three.js, GLTFLoader & 3D Models
         run: |
           mkdir -p www
           npm install three@0.128.0 --no-save
           cp node_modules/three/build/three.min.js www/three.min.js
           cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
-          if [ ! -f "www/e63.glb" ]; then
-            if [ -f "e63.glb" ]; then
-              cp -f "e63.glb" www/e63.glb
-            elif [ -f "www/mercedes-benz_amg_e63_brabus_800 2.glb" ]; then
-              mv "www/mercedes-benz_amg_e63_brabus_800 2.glb" www/e63.glb
-            elif [ -f "mercedes-benz_amg_e63_brabus_800 2.glb" ]; then
-              cp -f "mercedes-benz_amg_e63_brabus_800 2.glb" www/e63.glb
+
+          for f in www/mercedes*.glb mercedes*.glb; do
+            if [ -f "$f" ]; then
+              cp -f "$f" www/e63.glb
+              break
             fi
-          fi
-          rm -f "www/mercedes-benz_amg_e63_brabus_800 2.glb" www/fps_arms.glb
+          done
+
+          for f in www/burnout*.glb burnout*.glb; do
+            if [ -f "$f" ]; then
+              cp -f "$f" www/track.glb
+              break
+            fi
+          done
+
+          rm -f www/mercedes*.glb www/burnout*.glb www/fps_arms.glb
 
       - name: Build Native Swift WebKit IPA
         run: |
