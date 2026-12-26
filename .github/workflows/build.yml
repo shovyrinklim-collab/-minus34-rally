@@ -21,24 +21,32 @@ jobs:
           sudo xcode-select -s $(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
           xcodebuild -version
 
-      - name: Prepare iOS Project
+      - name: Bundle Three.js & GLB assets into www
         run: |
           set -e
-          EXISTING_PROJ=$(find . -name "*.xcodeproj" -not -path "*/.*" | head -n 1)
+          mkdir -p www
+          curl -sL "https://cloudflare.com" -o www/three.min.js
+          curl -sL "https://jsdelivr.net" -o www/GLTFLoader.js
 
-          if [ -z "$EXISTING_PROJ" ]; then
-            echo "Generating native Swift WKWebView project via XcodeGen..."
-            brew install xcodegen || true
+          GLB_FILE=$(find www -maxdepth 1 -name "*.glb" | head -n 1)
+          if [ -n "$GLB_FILE" ] && [ "$GLB_FILE" != "www/e63.glb" ]; then
+            cp "$GLB_FILE" www/e63.glb
+          fi
+          ls -lh www/
 
-            mkdir -p ios_src/Minus34Rally/www
+      - name: Generate Native iOS WKWebView Project
+        run: |
+          set -e
+          brew install xcodegen || true
+          mkdir -p ios_src/Minus34Rally/www
+          cp -R www/* ios_src/Minus34Rally/www/
 
-            cat > ios_src/Minus34Rally/AppDelegate.swift << 'EOF'
+          cat > ios_src/Minus34Rally/AppDelegate.swift << 'EOF'
           import UIKit
 
           @main
           class AppDelegate: UIResponder, UIApplicationDelegate {
               var window: UIWindow?
-
               func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
                   window = UIWindow(frame: UIScreen.main.bounds)
                   window?.rootViewController = ViewController()
@@ -48,17 +56,15 @@ jobs:
           }
           EOF
 
-            cat > ios_src/Minus34Rally/ViewController.swift << 'EOF'
+          cat > ios_src/Minus34Rally/ViewController.swift << 'EOF'
           import UIKit
           import WebKit
 
           class ViewController: UIViewController {
               var webView: WKWebView!
-
               override func viewDidLoad() {
                   super.viewDidLoad()
                   view.backgroundColor = .black
-
                   let config = WKWebViewConfiguration()
                   config.allowsInlineMediaPlayback = true
                   config.mediaTypesRequiringUserActionForPlayback = []
@@ -76,23 +82,14 @@ jobs:
 
                   if let wwwURL = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "www") {
                       webView.loadFileURL(wwwURL, allowingReadAccessTo: wwwURL.deletingLastPathComponent())
-                  } else if let rootURL = Bundle.main.url(forResource: "index", withExtension: "html") {
-                      webView.loadFileURL(rootURL, allowingReadAccessTo: rootURL.deletingLastPathComponent())
                   }
               }
-
               override var prefersStatusBarHidden: Bool { true }
               override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { [.all] }
           }
           EOF
 
-            if [ -d "www" ]; then
-              cp -R www/* ios_src/Minus34Rally/www/
-            else
-              find . -maxdepth 1 -type f \( -name "*.html" -o -name "*.js" -o -name "*.css" -o -name "*.glb" -o -name "*.gltf" -o -name "*.bin" -o -name "*.mp3" -o -name "*.wav" -o -name "*.png" -o -name "*.jpg" \) -exec cp {} ios_src/Minus34Rally/www/ \;
-            fi
-
-            cat > ios_src/Minus34Rally/Info.plist << 'EOF'
+          cat > ios_src/Minus34Rally/Info.plist << 'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
           <plist version="1.0">
@@ -138,7 +135,7 @@ jobs:
           </plist>
           EOF
 
-            cat > ios_src/project.yml << 'EOF'
+          cat > ios_src/project.yml << 'EOF'
           name: Minus34Rally
           options:
             bundleIdPrefix: com.rally
@@ -165,18 +162,14 @@ jobs:
                   CODE_SIGN_IDENTITY: ""
           EOF
 
-            (cd ios_src && xcodegen generate)
-          fi
+          (cd ios_src && xcodegen generate)
 
       - name: Build unsigned .app bundle
         run: |
           set -e
-          PROJECT=$(find . -name "*.xcodeproj" -not -path "*/.*" | head -n 1)
-          SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/,0' | tail -n +2 | sed 's/^[[:space:]]*//' | grep -v '^$' | head -n 1)
-
           xcodebuild \
-            -project "$PROJECT" \
-            -scheme "$SCHEME" \
+            -project ios_src/Minus34Rally.xcodeproj \
+            -scheme Minus34Rally \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
@@ -187,8 +180,8 @@ jobs:
       - name: Verify Info.plist & Package IPA
         run: |
           set -e
-          APP_DIR=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
-          test -f "$APP_DIR/Info.plist" || (echo "ERROR: Info.plist missing!" && exit 1)
+          APP_DIR="build/Build/Products/Release-iphoneos/Minus34Rally.app"
+          test -f "$APP_DIR/Info.plist"
           plutil -lint "$APP_DIR/Info.plist"
 
           rm -rf ipa_stage minus34-ios.ipa
