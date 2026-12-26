@@ -15,36 +15,29 @@ jobs:
 
       - name: Prepare offline Three.js, GLTFLoader & 3D Models
         run: |
-          mkdir -p www/track
+          mkdir -p www
           npm install three@0.128.0 --no-save
           cp node_modules/three/build/three.min.js www/three.min.js
           cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
 
-          # Находим модель Mercedes E63
+          # Находим модель Mercedes E63 и переименовываем в www/e63.glb
           E63_FILE=$(find . -maxdepth 2 -iname "*mercedes*" -o -iname "*e63*.glb" | head -n 1)
           if [ -n "$E63_FILE" ] && [ "$E63_FILE" != "./www/e63.glb" ]; then
-            cp -f "$E63_FILE" www/e63.glb
+            mv -f "$E63_FILE" www/e63.glb
           fi
 
-          # Распаковываем архив трассы (burnout_dominator_bushido_peak.zip) в www/track/
-          TRACK_ZIP=$(find . -maxdepth 2 -iname "*burnout*.zip" -o -iname "*track*.zip" | head -n 1)
-          if [ -n "$TRACK_ZIP" ]; then
-            echo "Распаковываю архив трассы: $TRACK_ZIP"
-            unzip -oq "$TRACK_ZIP" -d www/track/
-            rm -f "$TRACK_ZIP"
-          fi
-
-          # На случай если залит одиночный .glb/.gltf файл трассы
-          TRACK_FILE=$(find . -maxdepth 2 \( -iname "*.glb" -o -iname "*.gltf" \) ! -iname "*e63*" ! -iname "*mercedes*" ! -iname "*fps_arms*" | head -n 1)
+          # Находим новую зимнюю трассу (.glb) и переименовываем в www/track.glb
+          TRACK_FILE=$(find . -maxdepth 2 \( -iname "*.glb" -o -iname "*.gltf" \) ! -iname "*e63*" ! -iname "*mercedes*" ! -iname "*fps_arms*" ! -iname "track.glb" | head -n 1)
           if [ -n "$TRACK_FILE" ]; then
             EXT="${TRACK_FILE##*.}"
-            cp -f "$TRACK_FILE" "www/track.${EXT}"
+            mv -f "$TRACK_FILE" "www/track.${EXT}"
           fi
+
+          # Удаляем старые ненужные zip-архивы, чтобы сборка не падала
+          rm -f www/*.zip *.zip
 
           echo "Содержимое www:"
           ls -la www/
-          echo "Содержимое www/track:"
-          ls -la www/track/
 
       - name: Build Native Swift WebKit IPA
         run: |
