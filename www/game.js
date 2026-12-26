@@ -1,14 +1,14 @@
 /* ==========================================================================
-   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v20)
-   Оригинальные прозрачные стёкла и материалы GLB, вращение и выворот колёс,
-   снегопад, реалистичные АЗС «Роснефть» справа и слева каждые ~1000 м,
-   подсказки до АЗС и предупреждение «СУГРОБ — Вернитесь на дорогу».
+   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v22)
+   Физика в стиле Car Parking Multiplayer (чёткий руль + контролируемый дрифт),
+   правильное качение колёс по оси X и выворот передних колёс по оси Y,
+   атмосферный снегопад, АЗС «Роснефть» справа/слева каждые ~1000 м.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v20';
+  const STORAGE_KEY = 'minus34_rally_settings_v22';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -108,7 +108,7 @@
   if (menuModalEl) {
     menuModalEl.style.background = '#05070b';
     menuModalEl.style.backdropFilter = 'none';
-    menuModalEl.webkitBackdropFilter = 'none';
+    menuModalEl.style.webkitBackdropFilter = 'none';
   }
 
   // --- THREE.JS РЕНДЕРЕР ---
@@ -287,8 +287,8 @@
     c.width = 64; c.height = 64;
     const ctx = c.getContext('2d');
     const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255, 250, 240, 1)');
-    grad.addColorStop(0.45, 'rgba(235, 242, 252, 0.85)');
+    grad.addColorStop(0, 'rgba(255, 246, 232, 1)');
+    grad.addColorStop(0.45, 'rgba(235, 238, 245, 0.80)');
     grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 64);
@@ -1186,23 +1186,23 @@
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * areaX;
       pos[i * 3 + 1] = Math.random() * 11;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * areaZ;
+      pos[i * 3 + 2] = -Math.random() * areaZ + 4;
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      color: 0xffffff,
+      color: 0xfff5e6,
       map: snowflakeTex,
       size,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.78,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     });
     return new THREE.Points(geo, mat);
   }
 
-  const snowNear = createSnowLayer(750, 0.11, 24, 34);
-  const snowFar = createSnowLayer(950, 0.16, 54, 64);
+  const snowNear = createSnowLayer(650, 0.085, 22, 32);
+  const snowFar = createSnowLayer(900, 0.13, 52, 62);
   scene.add(snowNear);
   scene.add(snowFar);
 
@@ -1312,6 +1312,7 @@
       const lowerName = (child.name || '').toLowerCase();
 
       if (lowerName.startsWith('susp_lf') || lowerName.startsWith('susp_rf')) {
+        child.rotation.order = 'YXZ';
         frontSteerNodes.push(child);
       }
 
@@ -1321,6 +1322,7 @@
         lowerName.startsWith('wheel_rf') ||
         lowerName.startsWith('wheel_rr')
       ) {
+        child.rotation.order = 'YXZ';
         rollingWheelNodes.push(child);
       }
 
@@ -1955,7 +1957,7 @@
     state.soundEnabled = val === 'on';
   });
 
-  // --- РЕАЛЬНАЯ ЗИМНЯЯ ФИЗИКА ЗАНОСА (-34°, ЛЁД / НАКАТ / СУГРОБ) ---
+  // --- ФИЗИКА КАК В CAR PARKING MULTIPLAYER (ЧЁТКИЙ РУЛЬ + УПРАВЛЯЕМЫЙ ДРИФТ) ---
   const camLocalOffset = new THREE.Vector3();
   const camWorldPos = new THREE.Vector3();
   const camTargetPos = new THREE.Vector3();
@@ -1972,10 +1974,9 @@
     }
 
     const targetSteer = (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
-    const isCounterSteering = Math.sign(targetSteer) !== 0 && Math.sign(targetSteer) === Math.sign(state.driftAngle);
-    const steerRate = isCounterSteering ? 11.5 : 8.5;
-    state.steer += (targetSteer - state.steer) * Math.min(1, dt * steerRate);
-    state.steerVisual += (targetSteer - state.steerVisual) * Math.min(1, dt * 14);
+    const steerSpeed = targetSteer === 0 ? 11.0 : 9.5;
+    state.steer += (targetSteer - state.steer) * Math.min(1, dt * steerSpeed);
+    state.steerVisual += (targetSteer - state.steerVisual) * Math.min(1, dt * 15);
 
     if (!state.isLooking) {
       if (state.lookReturnDelay > 0) {
@@ -2004,24 +2005,24 @@
 
     if (state.gear === 'R') {
       if (state.brake > 0) {
-        forwardSpeed -= 14.5 * dt;
+        forwardSpeed -= 15.0 * dt;
         if (forwardSpeed < -16.0) forwardSpeed = -16.0;
       } else if (state.throttle > 0) {
-        forwardSpeed += 24.0 * dt;
+        forwardSpeed += 26.0 * dt;
       } else {
-        forwardSpeed *= Math.max(0, 1 - dt * 2.2);
+        forwardSpeed *= Math.max(0, 1 - dt * 2.5);
       }
       const revRpm = 950 + (Math.abs(forwardSpeed) / 16.0) * 4200 + state.brake * 650;
       state.rpm += (revRpm - state.rpm) * Math.min(1, dt * 10);
     } else {
       const ratio = gearRatios[state.gear] || 1.0;
-      const wheelSlipSpin = (state.throttle * (Math.abs(state.steer) * 650 + Math.abs(lateralSpeed) * 140));
+      const wheelSlipSpin = (state.throttle * (Math.abs(state.steer) * 700 + Math.abs(lateralSpeed) * 160));
       const wheelRpm = Math.max(0, forwardSpeed) * 58 * ratio;
       const targetRpm = Math.max(
         900 + state.throttle * 1250,
         Math.min(7200, wheelRpm + wheelSlipSpin)
       );
-      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 11);
+      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 12);
 
       if (state.rpm > 6650 && state.gear < 8 && state.throttle > 0) {
         state.gear++;
@@ -2032,21 +2033,19 @@
         state.rpm *= 1.32;
       }
 
-      const torqueFactor = 0.55 + 0.45 * Math.sin(Math.min(1, state.rpm / 6800) * Math.PI * 0.85);
-      const slipLoss = 1 - Math.min(0.32, Math.abs(state.driftAngle) * 0.35);
-      const accel = state.throttle * (22.5 / Math.pow(state.gear, 0.42)) * torqueFactor * slipLoss;
+      const torqueFactor = 0.62 + 0.38 * Math.sin(Math.min(1, state.rpm / 6800) * Math.PI * 0.85);
+      const accel = state.throttle * (24.5 / Math.pow(state.gear, 0.40)) * torqueFactor;
       forwardSpeed += accel * dt;
 
       if (state.brake > 0 && forwardSpeed > 0.2) {
-        forwardSpeed -= 25.0 * dt;
+        forwardSpeed -= 28.0 * dt;
         if (forwardSpeed < 0) forwardSpeed = 0;
       }
       if (state.handbrake > 0) {
-        forwardSpeed *= Math.max(0, 1 - dt * 1.45);
+        forwardSpeed *= Math.max(0, 1 - dt * 1.1);
       }
     }
 
-    // Проверка съезда на снежную обочину или площадку АЗС
     const curSeg = Math.floor(-state.z / SEGMENT_LEN);
     const gasSeg = getGasStationAtSegment(curSeg) || getGasStationAtSegment(curSeg - 1) || getGasStationAtSegment(curSeg + 1);
     const roadCenter = getRoadCenterX(state.z);
@@ -2061,36 +2060,30 @@
     const offRoadAmount = Math.max(0, Math.min(1, (Math.abs(signedOffset) - effectiveHalfWidth) / 2.8));
     state.snowDepth += (offRoadAmount - state.snowDepth) * Math.min(1, dt * 6);
 
-    const drag = 0.0022 * forwardSpeed * Math.abs(forwardSpeed) + (0.14 + state.snowDepth * 1.65) * forwardSpeed;
+    const drag = 0.0020 * forwardSpeed * Math.abs(forwardSpeed) + (0.12 + state.snowDepth * 1.55) * forwardSpeed;
     forwardSpeed -= drag * dt;
-    if (forwardSpeed > 82.0) forwardSpeed = 82.0;
+    if (forwardSpeed > 84.0) forwardSpeed = 84.0;
 
-    // --- ФИЗИКА СКОЛЬЖЕНИЯ И ЗАНОСА ПО ЛЬДУ ---
+    // --- ПОВОРОТ И ДРИФТ КАК В CAR PARKING MULTIPLAYER ---
     const absFwd = Math.abs(forwardSpeed);
-    const speedFactor = Math.min(1, absFwd / 7.0);
     const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
 
-    const powerOversteer = state.throttle > 0.2 && absFwd > 6.5 ? (1.0 + state.throttle * 0.42) : 1.0;
-    const handbrakeKick = state.handbrake > 0 && absFwd > 4.0 ? 1.85 : 1.0;
-    const desiredYawRate = state.steer * 1.95 * speedFactor * dirSign * powerOversteer * handbrakeKick;
+    const lowSpeedTurn = Math.min(1, absFwd / 4.2);
+    const highSpeedStability = 1.0 - Math.min(0.28, Math.max(0, (absFwd - 28) / 90));
+    const isDriftingInput = (state.handbrake > 0 && absFwd > 4.5) || (state.throttle > 0.35 && Math.abs(state.steer) > 0.2 && absFwd > 8.0);
 
-    const yawInertia = state.handbrake > 0 ? 6.5 : 4.8;
-    state.yawRate += (desiredYawRate - state.yawRate) * Math.min(1, dt * yawInertia);
+    const driftTurnMultiplier = state.handbrake > 0 ? 1.55 : (isDriftingInput ? 1.28 : 1.0);
+    const targetYawRate = state.steer * 2.25 * lowSpeedTurn * highSpeedStability * dirSign * driftTurnMultiplier;
+
+    state.yawRate += (targetYawRate - state.yawRate) * Math.min(1, dt * 11.0);
     state.heading += state.yawRate * dt;
 
-    const centrifugalPush = -state.yawRate * forwardSpeed * (0.46 + state.throttle * 0.24 + state.handbrake * 0.35);
-    lateralSpeed += centrifugalPush * dt;
-
-    let lateralGrip = 1.45;
-    if (state.handbrake > 0) {
-      lateralGrip = 0.38;
-    } else if (state.throttle > 0.3 && Math.abs(state.steer) > 0.15) {
-      lateralGrip = 0.85;
-    } else if (isCounterSteering) {
-      lateralGrip = 1.95;
+    if (isDriftingInput) {
+      const desiredSlipSpeed = -Math.sign(state.steer) * Math.min(absFwd * 0.62, 14.5) * (state.handbrake > 0 ? 1.15 : 0.85);
+      lateralSpeed += (desiredSlipSpeed - lateralSpeed) * Math.min(1, dt * 4.2);
+    } else {
+      lateralSpeed *= Math.max(0, 1 - 6.8 * dt);
     }
-    lateralGrip = Math.max(0.35, lateralGrip - state.snowDepth * 0.35);
-    lateralSpeed *= Math.max(0, 1 - lateralGrip * dt);
 
     const newFwdX = -Math.sin(state.heading);
     const newFwdZ = -Math.cos(state.heading);
@@ -2108,16 +2101,15 @@
     if (absFwd > 1.5) {
       state.driftAngle = Math.atan2(lateralSpeed, absFwd);
     } else {
-      state.driftAngle *= 0.85;
+      state.driftAngle *= 0.8;
     }
 
     state.distance += Math.hypot(state.vx, state.vz) * dt;
     state.elapsedTime += dt;
 
-    // Позиционирование автомобиля на дороге + крен кузова в заносе
     const slopeY = getRoadSlopeY(state.z);
     const roadPitch = Math.atan(slopeY) * Math.cos(state.heading);
-    const bodyRoll = (-state.yawRate * Math.min(1, absFwd / 22) * 0.055) + (lateralSpeed * 0.0045);
+    const bodyRoll = (-state.yawRate * Math.min(1, absFwd / 22) * 0.05) + (lateralSpeed * 0.004);
     const squatPitch = (state.throttle * 0.015) - (state.brake * 0.024);
 
     carGroup.position.set(state.x, state.y, state.z);
@@ -2136,13 +2128,13 @@
     const wheelRadius = 0.36;
     const wheelThrottleSpin = (state.throttle > 0 && absFwd < 12) ? state.throttle * 14 * dt : 0;
     state.wheelSpinAngle += (forwardSpeed / wheelRadius) * dt + wheelThrottleSpin;
-    const steerWheelAngle = state.steerVisual * 0.42;
+    const steerWheelAngle = state.steerVisual * 0.44;
 
     frontSteerNodes.forEach((node) => {
       node.rotation.y = steerWheelAngle;
     });
     rollingWheelNodes.forEach((node) => {
-      node.rotation.z = state.wheelSpinAngle;
+      node.rotation.x = state.wheelSpinAngle;
     });
     builtInWheels.forEach((w) => {
       if (w.isFront) w.steerHolder.rotation.y = steerWheelAngle;
@@ -2150,20 +2142,20 @@
     });
 
     if (state.thirdPerson) {
-      const distBack = 5.4;
-      const heightUp = 2.05;
-      const driftCamLag = state.driftAngle * 0.35;
+      const distBack = 5.3;
+      const heightUp = 1.98;
+      const driftCamLag = state.driftAngle * 0.42;
       const totalYaw = state.heading - driftCamLag + state.lookYaw;
       camWorldPos.set(
         state.x + Math.sin(totalYaw) * distBack,
         state.y + heightUp - Math.sin(state.lookPitch) * 1.8,
         state.z + Math.cos(totalYaw) * distBack
       );
-      camera.position.lerp(camWorldPos, Math.min(1, dt * 12));
+      camera.position.lerp(camWorldPos, Math.min(1, dt * 14));
       camTargetPos.set(
-        state.x - Math.sin(totalYaw) * 4.0,
-        state.y + 1.15 + Math.sin(state.lookPitch) * 2.5,
-        state.z - Math.cos(totalYaw) * 4.0
+        state.x - Math.sin(totalYaw) * 4.2,
+        state.y + 1.12 + Math.sin(state.lookPitch) * 2.5,
+        state.z - Math.cos(totalYaw) * 4.2
       );
       camera.lookAt(camTargetPos);
     } else {
@@ -2189,7 +2181,7 @@
       const pos = points.geometry.attributes.position.array;
       for (let i = 0; i < pos.length; i += 3) {
         pos[i + 1] -= fallSpeed * dt;
-        pos[i] += Math.sin(state.elapsedTime * 1.4 + i) * 0.7 * dt;
+        pos[i] += Math.sin(state.elapsedTime * 1.4 + i) * 0.6 * dt;
         if (pos[i + 1] < -0.5) {
           pos[i + 1] = 10.5;
           pos[i] = state.x + (Math.random() - 0.5) * areaX;
@@ -2204,8 +2196,8 @@
       }
       points.geometry.attributes.position.needsUpdate = true;
     };
-    updateLayer(snowNear, 24, 34, 3.3);
-    updateLayer(snowFar, 54, 64, 2.5);
+    updateLayer(snowNear, 22, 32, 3.2);
+    updateLayer(snowFar, 52, 62, 2.4);
   }
 
   // --- ОБНОВЛЕНИЕ HUD И ГЛАВНЫЙ ЦИКЛ ---
@@ -2225,8 +2217,7 @@
     if (speedValEl) speedValEl.textContent = kmh;
     if (gearValEl) gearValEl.textContent = state.gear;
     if (distValEl) {
-      const kmStr = (state.distance / 1000).toFixed(2);
-      distValEl.textContent = distValEl.dataset.hasUnit ? kmStr : `${kmStr} км`;
+      distValEl.textContent = (state.distance / 1000).toFixed(2);
     }
 
     if (timeValEl) {
