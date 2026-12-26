@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ios:
     runs-on: macos-15
@@ -26,15 +29,8 @@ jobs:
             mv -f "$E63_FILE" www/e63.glb
           fi
 
-          # Находим новую зимнюю трассу (.glb) и переименовываем в www/track.glb
-          TRACK_FILE=$(find . -maxdepth 2 \( -iname "*.glb" -o -iname "*.gltf" \) ! -iname "*e63*" ! -iname "*mercedes*" ! -iname "*fps_arms*" ! -iname "track.glb" | head -n 1)
-          if [ -n "$TRACK_FILE" ]; then
-            EXT="${TRACK_FILE##*.}"
-            mv -f "$TRACK_FILE" "www/track.${EXT}"
-          fi
-
           # Удаляем старые ненужные zip-архивы, чтобы сборка не падала
-          rm -f www/*.zip *.zip
+          rm -f www/*.zip *.zip *.ipa
 
           echo "Содержимое www:"
           ls -la www/
@@ -136,9 +132,12 @@ jobs:
           codesign --force --sign - Payload/Minus34.app
           zip -qry minus34-ios.ipa Payload
 
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish direct IPA to GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: minus34-ios-ipa
-          path: minus34-ios.ipa
-          compression-level: 6
+          tag_name: latest
+          name: -34 Rally iOS (Latest IPA)
+          files: minus34-ios.ipa
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
