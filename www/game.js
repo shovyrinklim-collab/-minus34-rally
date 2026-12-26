@@ -1,13 +1,13 @@
 /* ==========================================================================
-   -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   1-е и 3-е лицо, гарантированная видимость E63 (GLB + встроенный кузов/салон),
-   сочный звук V8 Cross-Plane на холостых и на полном газу, полная карта 360°.
+   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v19)
+   Развёрнутая по ходу движения 3D-модель GLB, сочный рык 4.0 V8 Bi-Turbo
+   на разгоне + турбины, 1-е и 3-е лицо, полная зимняя трасса 360°.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v18';
+  const STORAGE_KEY = 'minus34_rally_settings_v19';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -538,6 +538,7 @@
     }
     return new THREE.CanvasTexture(c);
   }
+
   const roadTex = createWinterRoadTexture();
   const snowTex = createSnowGroundTexture();
   const speedLimitTex = createSignTexture('#ffffff', '#dc2626', '90', '');
@@ -950,7 +951,6 @@
         group.add(bank);
       });
     }
-
     const zMidSeg = (zStart + zEnd) * 0.5;
     const cx = getRoadCenterX(zMidSeg);
     const cy = getRoadHeightY(zMidSeg);
@@ -1141,7 +1141,8 @@
   const snowFar = createSnowLayer(900, 0.13, 52, 62);
   scene.add(snowNear);
   scene.add(snowFar);
-  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (100% ВИДИМЫЙ КУЗОВ И САЛОН) ---
+
+  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (РАЗВЁРНУТ МОРДОЙ ВПЕРЁД -Z) ---
   const carGroup = new THREE.Group();
   carGroup.add(cabinLight);
   carGroup.add(headlightLeft);
@@ -1189,37 +1190,9 @@
     roof.position.set(0, 1.46, 0.18);
     car.add(roof);
 
-    const pillars = [
-      [-0.76, 1.16, -0.68, -0.58],
-      [0.76, 1.16, -0.68, -0.58],
-      [-0.76, 1.16, 1.08, 0.55],
-      [0.76, 1.16, 1.08, 0.55]
-    ];
-    pillars.forEach(([px, py, pz, rx]) => {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.10), leatherMat);
-      pillar.position.set(px, py, pz);
-      pillar.rotation.x = rx;
-      car.add(pillar);
-    });
-
-    const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.72), glassMat);
-    windshield.position.set(0, 1.16, -0.68);
-    windshield.rotation.x = -0.58;
-    car.add(windshield);
-
-    const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 0.68), glassMat);
-    rearGlass.position.set(0, 1.16, 1.08);
-    rearGlass.rotation.x = 0.55;
-    car.add(rearGlass);
-
     const dash = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.34, 0.62), leatherMat);
     dash.position.set(0, 0.80, -0.78);
     car.add(dash);
-
-    const mbux = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.18, 0.04), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    mbux.position.set(-0.14, 1.01, -0.68);
-    mbux.rotation.x = -0.12;
-    car.add(mbux);
 
     const steerPivot = new THREE.Group();
     steerPivot.position.set(-0.37, 0.93, -0.50);
@@ -1231,20 +1204,6 @@
     steerPivot.add(rim, hub, spoke);
     car.add(steerPivot);
     wheelSpinGroup.userData.targetNode = steerPivot;
-
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.32, 0.08), carbonMat);
-    grille.position.set(0, 0.56, -2.45);
-    car.add(grille);
-
-    [-0.68, 0.68].forEach((lx) => {
-      const headL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-      headL.position.set(lx, 0.64, -2.45);
-      car.add(headL);
-
-      const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-      tailL.position.set(lx, 0.72, 2.45);
-      car.add(tailL);
-    });
 
     const wheelCoords = [
       [-0.88, 0.36, -1.52],
@@ -1316,7 +1275,11 @@
 
     if (meshCount > 0) {
       builtInCar.visible = false;
-      carGroup.add(model);
+      // Разворачиваем GLB на 180°, чтобы капот смотрел строго вперёд по -Z
+      const modelPivot = new THREE.Group();
+      modelPivot.rotation.y = Math.PI;
+      modelPivot.add(model);
+      carGroup.add(modelPivot);
     }
   }
 
@@ -1342,20 +1305,24 @@
     tryLoadModel(0);
   }
 
-  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO ---
+  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO (СОЧНЫЙ БАС БЕЗ ПИСКА) ---
   let audioCtx = null;
   let masterEngineGain = null;
   let exhaustFilter = null;
   let mufflerResonance = null;
+  let turboGain = null;
+  let turboFilter = null;
   let tireNoiseGain = null;
   let tireFilter = null;
 
   let v8Phase = 0;
+  let v8SubPhase = 0;
   let v8CylinderIdx = 0;
   let v8PulseEnv = 0;
   let v8SubEnv = 0;
   let v8RumbleNoise = 0;
-  const crossPlaneIntervals = [0.86, 1.14, 0.92, 1.08, 0.88, 1.12, 0.94, 1.06];
+  let v8LowNoise = 0;
+  const crossPlaneIntervals = [0.85, 1.15, 0.91, 1.09, 0.87, 1.13, 0.93, 1.07];
 
   function makeExhaustSaturationCurve(amount) {
     const nSamples = 44100;
@@ -1389,60 +1356,88 @@
 
       for (let i = 0; i < bufferSize; i++) {
         const interval = crossPlaneIntervals[v8CylinderIdx];
-        v8Phase += (baseFiringHz / interval) / sr;
+        const step = (baseFiringHz / interval) / sr;
+        v8Phase += step;
+        v8SubPhase += step * 0.5;
+        if (v8SubPhase >= 1.0) v8SubPhase -= 1.0;
 
         if (v8Phase >= 1.0) {
           v8Phase -= 1.0;
           v8CylinderIdx = (v8CylinderIdx + 1) & 7;
-          const cylVar = 0.88 + ((v8CylinderIdx * 37) % 10) * 0.024;
+          const cylVar = 0.86 + ((v8CylinderIdx * 37) % 10) * 0.028;
           v8PulseEnv = cylVar;
           v8SubEnv = 1.0;
         }
 
-        const decayRate = 14.0 + rpmNorm * 14.0;
+        // На холостых — медленный спад (сочное бульканье), на оборотах — плотный импульс
+        const decayRate = 13.5 + rpmNorm * 11.0;
         v8PulseEnv *= Math.exp(-decayRate / sr);
-        v8SubEnv *= Math.exp(-(decayRate * 0.6) / sr);
+        v8SubEnv *= Math.exp(-(decayRate * 0.55) / sr);
 
         const white = Math.random() * 2 - 1;
-        v8RumbleNoise = v8RumbleNoise * 0.82 + white * 0.18;
+        v8RumbleNoise = v8RumbleNoise * 0.84 + white * 0.16;
+        v8LowNoise = v8LowNoise * 0.94 + v8RumbleNoise * 0.06;
 
-        const subThump = Math.sin(v8Phase * Math.PI * 2) * (0.45 + v8SubEnv * 0.55) * 0.85;
-        const revGrowl = Math.sin(v8Phase * Math.PI * 4) * (0.25 + load * 0.45) * rpmNorm;
-        const bark = v8PulseEnv * 0.92 + v8RumbleNoise * (0.18 + v8PulseEnv * (0.45 + load * 0.55));
-        out[i] = (subThump + bark + revGrowl) * 0.95;
+        // Октавный суб-бас даёт жирный низкий рык V8 при разгоне вместо тонкого гула
+        const deepOctave = Math.sin(v8SubPhase * Math.PI * 2) * (0.55 + load * 0.45) * (0.5 + v8SubEnv * 0.5);
+        const primaryPulse = Math.sin(v8Phase * Math.PI * 2) * (0.42 + v8PulseEnv * 0.58) * 0.85;
+        const chestPunch = Math.sin(v8Phase * Math.PI * 4) * load * 0.34 * (1 - rpmNorm * 0.35);
+        const exhaustAir = v8LowNoise * (0.28 + load * 0.62) + v8RumbleNoise * v8PulseEnv * (0.35 + load * 0.45);
+
+        out[i] = (deepOctave * 0.95 + primaryPulse + chestPunch + exhaustAir) * 0.85;
       }
     };
 
-    const bassShelf = audioCtx.createBiquadFilter();
-    bassShelf.type = 'lowshelf';
-    bassShelf.frequency.value = 115;
-    bassShelf.gain.value = 11.5;
+    const subBoost = audioCtx.createBiquadFilter();
+    subBoost.type = 'lowshelf';
+    subBoost.frequency.value = 110;
+    subBoost.gain.value = 13.0;
 
     mufflerResonance = audioCtx.createBiquadFilter();
     mufflerResonance.type = 'peaking';
-    mufflerResonance.frequency.value = 165;
-    mufflerResonance.Q.value = 2.2;
-    mufflerResonance.gain.value = 8.0;
+    mufflerResonance.frequency.value = 155;
+    mufflerResonance.Q.value = 2.0;
+    mufflerResonance.gain.value = 9.5;
 
     exhaustFilter = audioCtx.createBiquadFilter();
     exhaustFilter.type = 'lowpass';
-    exhaustFilter.frequency.value = 380;
-    exhaustFilter.Q.value = 1.6;
+    exhaustFilter.frequency.value = 340;
+    exhaustFilter.Q.value = 1.4;
 
     const shaper = audioCtx.createWaveShaper();
-    shaper.curve = makeExhaustSaturationCurve(2.5);
+    shaper.curve = makeExhaustSaturationCurve(3.1);
 
-    v8Node.connect(bassShelf);
-    bassShelf.connect(mufflerResonance);
+    v8Node.connect(subBoost);
+    subBoost.connect(mufflerResonance);
     mufflerResonance.connect(exhaustFilter);
     exhaustFilter.connect(shaper);
     shaper.connect(masterEngineGain);
     masterEngineGain.connect(audioCtx.destination);
 
+    // Свист двух турбин Bi-Turbo под газом
     const noiseLen = audioCtx.sampleRate * 2;
     const noiseBuf = audioCtx.createBuffer(1, noiseLen, audioCtx.sampleRate);
     const data = noiseBuf.getChannelData(0);
     for (let i = 0; i < noiseLen; i++) data[i] = Math.random() * 2 - 1;
+
+    const turboSrc = audioCtx.createBufferSource();
+    turboSrc.buffer = noiseBuf;
+    turboSrc.loop = true;
+
+    turboFilter = audioCtx.createBiquadFilter();
+    turboFilter.type = 'bandpass';
+    turboFilter.frequency.value = 2200;
+    turboFilter.Q.value = 9.5;
+
+    turboGain = audioCtx.createGain();
+    turboGain.gain.value = 0.0;
+
+    turboSrc.connect(turboFilter);
+    turboFilter.connect(turboGain);
+    turboGain.connect(audioCtx.destination);
+    turboSrc.start();
+
+    // Шум шин по льду и снегу
     const tireSrc = audioCtx.createBufferSource();
     tireSrc.buffer = noiseBuf;
     tireSrc.loop = true;
@@ -1456,7 +1451,6 @@
     tireSrc.connect(tireFilter);
     tireFilter.connect(tireNoiseGain);
     tireNoiseGain.connect(audioCtx.destination);
-
     tireSrc.start();
   }
 
@@ -1481,10 +1475,10 @@
 
       const lp = audioCtx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 320 + Math.random() * 160;
+      lp.frequency.value = 340 + Math.random() * 180;
 
       const popGain = audioCtx.createGain();
-      popGain.gain.setValueAtTime(0.55, startAt);
+      popGain.gain.setValueAtTime(0.62, startAt);
       popGain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.16);
 
       noise.connect(lp);
@@ -1494,23 +1488,58 @@
     }
   }
 
+  function triggerBlowoff() {
+    if (!audioCtx || !state.soundEnabled) return;
+    const now = audioCtx.currentTime;
+    const bufSize = Math.floor(audioCtx.sampleRate * 0.22);
+    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.055));
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2600, now);
+    bp.frequency.exponentialRampToValueAtTime(1100, now + 0.22);
+    bp.Q.value = 3.2;
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(audioCtx.destination);
+    src.start(now);
+  }
+
   function updateAudio() {
     const rpmNorm = Math.min(1, Math.max(0, (state.rpm - 800) / 6400));
     const load = Math.max(state.throttle, state.gear === 'R' ? 0.65 : 0);
 
     if (!audioCtx || !state.soundEnabled || state.paused) {
       if (masterEngineGain) masterEngineGain.gain.value = 0;
+      if (turboGain) turboGain.gain.value = 0;
       if (tireNoiseGain) tireNoiseGain.gain.value = 0;
       return;
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
-    const filterFreq = 280 + rpmNorm * 1050 + load * 580;
+    // Держим срез фильтра низким и баритоновым (максимум ~940 Гц), чтобы не было писка на верхах
+    const filterFreq = 260 + rpmNorm * 440 + load * 240;
     exhaustFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
-    mufflerResonance.frequency.setTargetAtTime(135 + rpmNorm * 155, audioCtx.currentTime, 0.05);
+    mufflerResonance.frequency.setTargetAtTime(125 + rpmNorm * 135, audioCtx.currentTime, 0.05);
 
-    const engineVol = 0.46 + load * 0.34 + rpmNorm * 0.25;
+    const engineVol = 0.50 + load * 0.32 + rpmNorm * 0.22;
     masterEngineGain.gain.setTargetAtTime(engineVol, audioCtx.currentTime, 0.04);
+
+    // Турбина подключается только под газом при раскрутке
+    const boostAmount = load * Math.max(0, rpmNorm - 0.18);
+    turboFilter.frequency.setTargetAtTime(1900 + rpmNorm * 2100, audioCtx.currentTime, 0.06);
+    turboGain.gain.setTargetAtTime(boostAmount * 0.055, audioCtx.currentTime, 0.06);
 
     const speedNorm = Math.min(1, Math.abs(state.speed) / 42);
     const driftSlip = Math.min(1, Math.abs(state.driftAngle) * 1.6);
@@ -1838,7 +1867,7 @@
   const camLocalOffset = new THREE.Vector3();
   const camWorldPos = new THREE.Vector3();
   const camTargetPos = new THREE.Vector3();
-  const upAxis = new THREE.Vector3(0, 1, 0);
+  const gearRatios = [0, 3.85, 2.55, 1.85, 1.42, 1.14, 0.94, 0.78, 0.65];
 
   function updatePhysics(dt) {
     const prevThrottle = state.throttle;
@@ -1846,7 +1875,7 @@
     state.brake = controls.brake ? 1 : 0;
     state.handbrake = controls.handbrake ? 1 : 0;
 
-    if (prevThrottle > 0.7 && state.throttle === 0 && state.rpm > 3800) {
+    if (prevThrottle > 0.7 && state.throttle === 0 && state.rpm > 3600) {
       triggerBackfire();
     }
 
@@ -1858,22 +1887,10 @@
       if (state.lookReturnDelay > 0) {
         state.lookReturnDelay -= dt;
       } else {
-        state.lookYaw += (0 - state.lookYaw) * Math.min(1, dt * 5.0);
-        state.lookPitch += (0 - state.lookPitch) * Math.min(1, dt * 5.0);
+        const ret = Math.min(1, dt * 5.0);
+        state.lookYaw += (0 - state.lookYaw) * ret;
+        state.lookPitch += (0 - state.lookPitch) * ret;
       }
-    }
-
-    const roadCenter = getRoadCenterX(state.z);
-    const offsetFromCenter = state.x - roadCenter;
-    const absOffset = Math.abs(offsetFromCenter);
-
-    const segIdx = Math.floor(-state.z / SEGMENT_LEN);
-    const nearGasStation = segIdx > 0 && (segIdx % 14 === 0) && offsetFromCenter > 0 && offsetFromCenter < 14.5;
-
-    if (nearGasStation || absOffset <= ROAD_HALF_WIDTH) {
-      state.snowDepth = 0;
-    } else {
-      state.snowDepth = Math.min(1, (absOffset - ROAD_HALF_WIDTH) / 2.2);
     }
 
     const fwdX = -Math.sin(state.heading);
@@ -1884,66 +1901,75 @@
     let forwardSpeed = state.vx * fwdX + state.vz * fwdZ;
     let lateralSpeed = state.vx * rightX + state.vz * rightZ;
 
-    const maxRoadSpeed = 68.0;
-    const maxSnowSpeed = 16.0;
-    const currentMaxSpeed = maxRoadSpeed * (1 - state.snowDepth) + maxSnowSpeed * state.snowDepth;
-    const maxReverse = -14.5;
-    const tractionMult = 1.0 - state.snowDepth * 0.42;
+    // АКПП 8 передач + R
+    if (state.brake > 0 && forwardSpeed <= 0.8 && state.throttle === 0) {
+      state.gear = 'R';
+    } else if (state.gear === 'R' && (state.throttle > 0 || forwardSpeed > 1.2)) {
+      state.gear = 1;
+    }
 
-    if (state.throttle > 0) {
-      const boost = (forwardSpeed < 0 ? 34.0 : 23.5) * tractionMult;
-      forwardSpeed += boost * dt;
-    } else if (state.brake > 0) {
-      if (forwardSpeed > 0.8) {
-        forwardSpeed -= 34.0 * dt;
+    if (state.gear === 'R') {
+      if (state.brake > 0) {
+        forwardSpeed -= 14.5 * dt;
+        if (forwardSpeed < -16.0) forwardSpeed = -16.0;
+      } else if (state.throttle > 0) {
+        forwardSpeed += 24.0 * dt;
       } else {
-        forwardSpeed -= 14.0 * tractionMult * dt;
+        forwardSpeed *= Math.max(0, 1 - dt * 2.2);
       }
+      const revRpm = 950 + (Math.abs(forwardSpeed) / 16.0) * 4200 + state.brake * 650;
+      state.rpm += (revRpm - state.rpm) * Math.min(1, dt * 10);
     } else {
-      if (Math.abs(forwardSpeed) < 0.25) {
-        forwardSpeed = 0;
-      } else {
-        forwardSpeed -= Math.sign(forwardSpeed) * (0.16 * Math.abs(forwardSpeed) + 0.85) * dt;
+      const ratio = gearRatios[state.gear] || 1.0;
+      const wheelRpm = Math.max(0, forwardSpeed) * 58 * ratio;
+      const targetRpm = Math.max(
+        900 + state.throttle * 1200,
+        Math.min(7200, wheelRpm + state.throttle * (350 + Math.abs(lateralSpeed) * 90))
+      );
+      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 11);
+
+      if (state.rpm > 6650 && state.gear < 8 && state.throttle > 0) {
+        state.gear++;
+        state.rpm *= 0.72;
+        triggerBlowoff();
+      } else if (state.rpm < 2250 && state.gear > 1) {
+        state.gear--;
+        state.rpm *= 1.32;
+      }
+
+      const torqueFactor = 0.55 + 0.45 * Math.sin(Math.min(1, state.rpm / 6800) * Math.PI * 0.85);
+      const accel = state.throttle * (22.5 / Math.pow(state.gear, 0.42)) * torqueFactor;
+      forwardSpeed += accel * dt;
+
+      if (state.brake > 0 && forwardSpeed > 0.2) {
+        forwardSpeed -= 28.0 * dt;
+        if (forwardSpeed < 0) forwardSpeed = 0;
+      }
+      if (state.handbrake > 0) {
+        forwardSpeed *= Math.max(0, 1 - dt * 2.4);
       }
     }
 
-    if (state.snowDepth > 0 && Math.abs(forwardSpeed) > 0.2) {
-      const snowDrag = state.snowDepth * (9.5 + Math.abs(forwardSpeed) * 1.05);
-      forwardSpeed -= Math.sign(forwardSpeed) * snowDrag * dt;
-      if (Math.abs(forwardSpeed) < 0.25) forwardSpeed = 0;
-    }
+    // Проверка съезда на снежную обочину
+    const roadCenter = getRoadCenterX(state.z);
+    const distFromCenter = Math.abs(state.x - roadCenter);
+    const offRoadAmount = Math.max(0, Math.min(1, (distFromCenter - (ROAD_HALF_WIDTH - 0.4)) / 3.2));
+    state.snowDepth += (offRoadAmount - state.snowDepth) * Math.min(1, dt * 6);
 
-    if (state.handbrake > 0 && Math.abs(forwardSpeed) > 0.1) {
-      forwardSpeed -= Math.sign(forwardSpeed) * 11.5 * dt;
-      if (Math.abs(forwardSpeed) < 0.3) forwardSpeed = 0;
-    }
+    const drag = 0.0022 * forwardSpeed * Math.abs(forwardSpeed) + (0.14 + state.snowDepth * 1.45) * forwardSpeed;
+    forwardSpeed -= drag * dt;
+    if (forwardSpeed > 82.0) forwardSpeed = 82.0;
 
-    if (forwardSpeed > currentMaxSpeed) {
-      forwardSpeed += (currentMaxSpeed - forwardSpeed) * Math.min(1, dt * 5.5);
-    }
-    if (forwardSpeed < maxReverse) forwardSpeed = maxReverse;
+    // Зимний дрифт на льду (-34°)
+    const grip = state.handbrake > 0 ? 1.35 : (3.35 - state.snowDepth * 0.85);
+    lateralSpeed *= Math.max(0, 1 - grip * dt);
 
+    const speedFactor = Math.min(1, Math.abs(forwardSpeed) / 7.5);
     const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
-    const speedFactor = Math.min(Math.abs(forwardSpeed) / 7.5, 1);
-
-    const powerOversteer = state.throttle > 0.5 && Math.abs(forwardSpeed) > 8.0 ? 0.58 : 0.0;
-    const handbrakeOversteer = state.handbrake > 0.1 ? 1.35 : 0.0;
-
-    const targetYawRate = state.steer * dirSign * (1.85 + powerOversteer + handbrakeOversteer) * speedFactor;
-    const yawInertia = state.handbrake > 0.1 ? 8.5 : 6.2;
-    state.yawRate += (targetYawRate - state.yawRate) * Math.min(1, dt * yawInertia);
+    const driftBoost = state.handbrake > 0 ? 1.55 : (1.0 + state.throttle * 0.22);
+    const targetYawRate = state.steer * 1.85 * speedFactor * dirSign * driftBoost;
+    state.yawRate += (targetYawRate - state.yawRate) * Math.min(1, dt * 8.5);
     state.heading += state.yawRate * dt;
-
-    let lateralGrip = 2.15;
-    if (state.handbrake > 0.1) {
-      lateralGrip = 0.65;
-    } else if (state.throttle > 0.5 && Math.abs(state.steer) > 0.1) {
-      lateralGrip = 1.25;
-    } else if (state.throttle === 0 && Math.abs(state.steer) < 0.15) {
-      lateralGrip = 2.85;
-    }
-
-    lateralSpeed -= lateralSpeed * Math.min(1, dt * lateralGrip);
 
     const newFwdX = -Math.sin(state.heading);
     const newFwdZ = -Math.cos(state.heading);
@@ -1955,193 +1981,141 @@
 
     state.x += state.vx * dt;
     state.z += state.vz * dt;
+    state.y = getRoadHeightY(state.z);
     state.speed = forwardSpeed;
 
-    const totalVel = Math.hypot(state.vx, state.vz);
-    if (totalVel > 2.5 && forwardSpeed > 1.0) {
+    if (Math.abs(forwardSpeed) > 1.5) {
       state.driftAngle = Math.atan2(lateralSpeed, Math.abs(forwardSpeed));
-      state.driftAngle = Math.max(-1.05, Math.min(1.05, state.driftAngle));
     } else {
-      state.driftAngle += (0 - state.driftAngle) * Math.min(1, dt * 6);
+      state.driftAngle *= 0.85;
     }
 
-    const slipRpmBoost = Math.min(1, Math.abs(state.driftAngle) * 1.4) * state.throttle * 1450;
-    const absKmh = Math.abs(state.speed) * 3.6;
-
-    if (state.speed < -0.3 || (state.brake > 0 && state.speed <= 0.3)) {
-      state.gear = 'R';
-      const revRatio = Math.min(absKmh / 50, 1);
-      const targetRpm = 1100 + revRatio * 3600 + state.brake * 800;
-      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 12);
-    } else {
-      const gearThresholds = [0, 48, 82, 118, 152, 185, 215, 250];
-      let g = 1;
-      for (let i = 1; i < gearThresholds.length; i++) {
-        if (absKmh > gearThresholds[i]) g = i + 1;
-      }
-      state.gear = g;
-      const gearMin = gearThresholds[g - 1] || 0;
-      const gearMax = gearThresholds[g] || 250;
-      const gearRatio = Math.min(Math.max((absKmh - gearMin) / (gearMax - gearMin), 0), 1);
-      const targetRpm = absKmh < 1.5
-        ? 950 + state.throttle * 3600
-        : Math.min(7150, 2150 + gearRatio * 4600 + slipRpmBoost + state.handbrake * 850);
-      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 12);
-    }
-
-    const updatedCenter = getRoadCenterX(state.z);
-    const updatedOffset = state.x - updatedCenter;
-    const maxAllowedRight = nearGasStation ? 14.5 : ROAD_HALF_WIDTH + 0.55;
-    const maxAllowedLeft = ROAD_HALF_WIDTH + 0.55;
-
-    if (updatedOffset > maxAllowedRight) {
-      state.x = updatedCenter + maxAllowedRight;
-      state.vx *= 0.25;
-      state.vz *= 0.88;
-      const roadAng = Math.atan2(-getRoadSlopeX(state.z), -1);
-      state.heading += (roadAng - state.heading) * Math.min(1, dt * 5.0);
-    } else if (updatedOffset < -maxAllowedLeft) {
-      state.x = updatedCenter - maxAllowedLeft;
-      state.vx *= 0.25;
-      state.vz *= 0.88;
-      const roadAng = Math.atan2(-getRoadSlopeX(state.z), -1);
-      state.heading += (roadAng - state.heading) * Math.min(1, dt * 5.0);
-    }
-
-    const targetY = getRoadHeightY(state.z);
-    state.y += (targetY - state.y) * Math.min(1, dt * 25);
-
-    const slopeY = getRoadSlopeY(state.z);
-    const roadDirX = -getRoadSlopeX(state.z);
-    const roadDirZ = -1;
-    const roadLen = Math.hypot(roadDirX, roadDirZ);
-    const carDirX = -Math.sin(state.heading);
-    const carDirZ = -Math.cos(state.heading);
-    const forwardAlign = (carDirX * roadDirX + carDirZ * roadDirZ) / roadLen;
-    const currentSlopePitch = Math.atan(slopeY) * forwardAlign;
-
-    updateHighway();
-
-    state.distance += totalVel * dt;
+    state.distance += Math.hypot(state.vx, state.vz) * dt;
     state.elapsedTime += dt;
 
+    // Позиционирование автомобиля на дороге с учётом подъёма/спуска и крена
+    const slopeY = getRoadSlopeY(state.z);
+    const roadPitch = Math.atan(slopeY) * Math.cos(state.heading);
+    const bodyRoll = -state.yawRate * Math.min(1, Math.abs(forwardSpeed) / 25) * 0.045;
+    const squatPitch = (state.throttle * 0.014) - (state.brake * 0.022);
+
     carGroup.position.set(state.x, state.y, state.z);
+    carGroup.rotation.order = 'YXZ';
     carGroup.rotation.y = state.heading;
-    carGroup.rotation.z = -state.steer * (totalVel / maxRoadSpeed) * 0.032 - state.driftAngle * 0.045;
-    carGroup.rotation.x = currentSlopePitch + (state.brake * 0.015) - (state.throttle * 0.01);
+    carGroup.rotation.x = -roadPitch + squatPitch;
+    carGroup.rotation.z = bodyRoll;
 
     if (wheelSpinGroup.userData.targetNode) {
-      wheelSpinGroup.userData.targetNode.rotation.z = state.steerVisual * 2.2;
+      wheelSpinGroup.userData.targetNode.rotation.z = state.steerVisual * 0.65;
     }
-
     if (rpmArrowNode) {
-      const rpmNorm = Math.min(Math.max((state.rpm - 800) / 6400, 0), 1);
-      rpmArrowNode.rotation.z = -rpmNorm * 3.8;
+      rpmArrowNode.rotation.z = -((state.rpm - 800) / 6400) * 3.8;
     }
 
-    if (state.snowHeavy) {
-      const updateSnowLayer = (layer, fallSpeed, speedMult, maxZ) => {
-        if (!layer.visible) return;
-        const posAttr = layer.geometry.attributes.position;
-        const count = posAttr.count;
-        for (let i = 0; i < count; i++) {
-          let sy = posAttr.getY(i) - dt * fallSpeed;
-          let sz = posAttr.getZ(i) + (Math.max(totalVel, 0) * speedMult + 3.5) * dt;
-          if (sy < 0.2) sy = 11;
-          if (sz > 3) sz = -maxZ;
-          posAttr.setY(i, sy);
-          posAttr.setZ(i, sz);
-        }
-        posAttr.needsUpdate = true;
-        layer.position.set(state.x, state.y, state.z);
-        layer.rotation.y = state.heading;
-      };
-      updateSnowLayer(snowNear, 4.8, 0.85, 28);
-      updateSnowLayer(snowFar, 3.2, 0.55, 58);
-    }
-
+    // Обновление камеры: 1-е лицо (салон) или 3-е лицо (сзади авто)
     if (state.thirdPerson) {
-      const orbitYaw = state.heading + state.driftAngle * 0.28 + state.lookYaw;
-      const dist = 5.6 + (totalVel / maxRoadSpeed) * 0.8;
-      const camHeight = 1.95 - state.lookPitch * 1.4;
-
-      camTargetPos.set(
-        state.x + Math.sin(orbitYaw) * dist,
-        state.y + Math.max(0.75, camHeight),
-        state.z + Math.cos(orbitYaw) * dist
+      const distBack = 5.4;
+      const heightUp = 2.05;
+      const totalYaw = state.heading + state.lookYaw;
+      camWorldPos.set(
+        state.x + Math.sin(totalYaw) * distBack,
+        state.y + heightUp - Math.sin(state.lookPitch) * 1.8,
+        state.z + Math.cos(totalYaw) * distBack
       );
-      camera.position.lerp(camTargetPos, Math.min(1, dt * 14));
-      camera.lookAt(state.x, state.y + 1.05, state.z);
+      camera.position.lerp(camWorldPos, Math.min(1, dt * 14));
+      camTargetPos.set(
+        state.x - Math.sin(totalYaw) * 4.0,
+        state.y + 1.15 + Math.sin(state.lookPitch) * 2.5,
+        state.z - Math.cos(totalYaw) * 4.0
+      );
+      camera.lookAt(camTargetPos);
     } else {
-      const roadShake = (totalVel / maxRoadSpeed) * 0.0028 * Math.sin(state.elapsedTime * 50);
-      const snowShake = state.snowDepth * (totalVel / 10) * 0.01 * Math.sin(state.elapsedTime * 32);
-      camLocalOffset.set(state.seatX, state.seatY + roadShake + snowShake, state.seatZ);
-      camWorldPos.copy(camLocalOffset).applyAxisAngle(upAxis, state.heading);
-      camera.position.set(state.x + camWorldPos.x, state.y + camWorldPos.y, state.z + camWorldPos.z);
-
-      camera.rotation.y = state.heading + state.driftAngle * 0.42 + state.lookYaw;
-      camera.rotation.x = state.camPitch + currentSlopePitch * 0.85 + state.lookPitch;
-      camera.rotation.z = -state.steer * (totalVel / maxRoadSpeed) * 0.022 - state.driftAngle * 0.03;
+      camLocalOffset.set(state.seatX, state.seatY, state.seatZ);
+      camLocalOffset.applyEuler(carGroup.rotation);
+      camera.position.set(
+        carGroup.position.x + camLocalOffset.x,
+        carGroup.position.y + camLocalOffset.y,
+        carGroup.position.z + camLocalOffset.z
+      );
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = state.heading + state.lookYaw;
+      camera.rotation.x = carGroup.rotation.x + state.camPitch + state.lookPitch;
+      camera.rotation.z = carGroup.rotation.z * 0.5;
     }
 
-    const pnBox = document.getElementById('pacenoteBox');
-    const pnDir = document.getElementById('pacenoteDir');
-    const pnSpd = document.getElementById('pacenoteSpeed');
-    if (pnBox && pnDir && pnSpd) {
-      pnBox.classList.toggle('snowdrift', state.snowDepth > 0.25);
-
-      const nextGasSeg = Math.ceil((segIdx + 1) / 14) * 14;
-      const distToGas = Math.max(0, Math.round((nextGasSeg * SEGMENT_LEN) - (-state.z)));
-      const driftDeg = Math.round(Math.abs(state.driftAngle) * (180 / Math.PI));
-
-      if (nearGasStation) {
-        pnDir.textContent = 'АЗС «Роснефть»';
-        pnSpd.textContent = 'АИ-100 • ДТ -34°';
-      } else if (driftDeg >= 12) {
-        pnDir.textContent = `❄️ Занос ${driftDeg}°`;
-        pnSpd.textContent = 'Держи угол газом!';
-      } else if (state.snowDepth > 0.25) {
-        pnDir.textContent = 'Снежная обочина!';
-        pnSpd.textContent = 'Вернись на полосу';
-      } else if (state.gear === 'R') {
-        pnDir.textContent = 'Задний ход (R)';
-        pnSpd.textContent = 'Осторожно сзади';
-      } else if (distToGas < 450) {
-        pnDir.textContent = `АЗС Роснефть: ${distToGas} м`;
-        pnSpd.textContent = 'Съезд справа';
-      } else {
-        const curveAhead = getRoadSlopeX(state.z - 55) - getRoadSlopeX(state.z);
-        if (curveAhead > 0.14) {
-          pnDir.textContent = 'Плавный левый вираж';
-        } else if (curveAhead < -0.14) {
-          pnDir.textContent = 'Плавный правый вираж';
-        } else {
-          pnDir.textContent = 'Прямой участок трассы';
-        }
-        pnSpd.textContent = `АЗС через ${distToGas} м`;
-      }
-    }
+    updateHighway();
   }
 
-  // --- ГЛАВНЫЙ ЦИКЛ РЕНДЕРА ---
-  let lastTime = performance.now();
-  let frameCount = 0;
+  function updateSnowParticles(dt) {
+    const updateLayer = (points, areaX, areaZ, fallSpeed) => {
+      if (!points.visible) return;
+      const pos = points.geometry.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i + 1] -= fallSpeed * dt;
+        pos[i] += Math.sin(state.elapsedTime * 1.4 + i) * 0.6 * dt;
+        if (pos[i + 1] < -0.5) {
+          pos[i + 1] = 10.5;
+          pos[i] = state.x + (Math.random() - 0.5) * areaX;
+          pos[i + 2] = state.z + (Math.random() - 0.5) * areaZ;
+        }
+        if (Math.abs(pos[i] - state.x) > areaX * 0.55) {
+          pos[i] = state.x + (Math.random() - 0.5) * areaX;
+        }
+        if (Math.abs(pos[i + 2] - state.z) > areaZ * 0.55) {
+          pos[i + 2] = state.z + (Math.random() - 0.5) * areaZ;
+        }
+      }
+      points.geometry.attributes.position.needsUpdate = true;
+    };
+    updateLayer(snowNear, 22, 32, 3.2);
+    updateLayer(snowFar, 52, 62, 2.4);
+  }
+
+  // --- ОБНОВЛЕНИЕ HUD И ГЛАВНЫЙ ЦИКЛ ---
+  const speedValEl = document.getElementById('speedVal');
+  const gearValEl = document.getElementById('gearVal');
+  const distValEl = document.getElementById('distVal');
+  const timeValEl = document.getElementById('timeVal');
+  const fpsValEl = document.getElementById('fpsVal');
+  const gasHintEl = document.getElementById('gasHint');
+  const gasSubHintEl = document.getElementById('gasSubHint');
+
+  let fpsFrames = 0;
   let fpsTimer = 0;
 
-  const distEl = document.getElementById('distVal');
-  const timeEl = document.getElementById('timeVal');
-  const speedEl = document.getElementById('speedVal');
-  const gearEl = document.getElementById('gearVal');
-  const fpsEl = document.getElementById('fpsVal');
+  function updateHUD(dt) {
+    const kmh = Math.round(Math.abs(state.speed) * 3.6);
+    if (speedValEl) speedValEl.textContent = kmh;
+    if (gearValEl) gearValEl.textContent = state.gear;
+    if (distValEl) distValEl.textContent = `${(state.distance / 1000).toFixed(2)} км`;
 
-  function formatTime(sec) {
-    const m = Math.floor(sec / 60);
-    const s = (sec % 60).toFixed(2).padStart(5, '0');
-    return `${m}:${s}`;
+    if (timeValEl) {
+      const mins = Math.floor(state.elapsedTime / 60);
+      const secs = (state.elapsedTime % 60).toFixed(2).padStart(5, '0');
+      timeValEl.textContent = `${mins}:${secs}`;
+    }
+
+    if (gasHintEl && gasSubHintEl) {
+      const curSeg = Math.floor(-state.z / SEGMENT_LEN);
+      const nextGasSeg = (Math.floor(Math.max(0, curSeg) / 14) + 1) * 14;
+      const distToGas = Math.round((nextGasSeg - curSeg) * SEGMENT_LEN);
+      if (distToGas <= 180 && distToGas >= -20) {
+        gasHintEl.textContent = `АЗС Роснефть: ${Math.max(0, distToGas)} м`;
+        gasSubHintEl.textContent = 'Съезд справа';
+      } else {
+        gasHintEl.textContent = `АЗС Роснефть: ${distToGas} м`;
+        gasSubHintEl.textContent = 'Трасса -34° • Гололёд';
+      }
+    }
+
+    fpsFrames++;
+    fpsTimer += dt;
+    if (fpsTimer >= 0.4) {
+      if (fpsValEl) fpsValEl.textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`;
+      fpsFrames = 0;
+      fpsTimer = 0;
+    }
   }
-
-  applyGraphicsPreset(state.gfx);
-  applyAtmosphere();
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -2149,33 +2123,22 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  applyGraphicsPreset(state.gfx);
+  applyAtmosphere();
+
+  let lastTime = performance.now();
   function animate(now) {
     requestAnimationFrame(animate);
-
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-
-    frameCount++;
-    fpsTimer += dt;
-    if (fpsTimer >= 0.5) {
-      if (state.showFps && fpsEl) {
-        fpsEl.textContent = `${Math.round(frameCount / fpsTimer)} FPS`;
-      }
-      frameCount = 0;
-      fpsTimer = 0;
-    }
 
     if (!state.paused) {
       updatePhysics(dt);
-      if (speedEl) speedEl.textContent = Math.round(Math.abs(state.speed) * 3.6);
-      if (gearEl) {
-        gearEl.textContent = state.gear === 'R' ? 'R' : state.gear;
-        gearEl.style.color = state.gear === 'R' ? '#f87171' : '#38bdf8';
-      }
-      if (distEl) distEl.textContent = (state.distance / 1000).toFixed(2);
-      if (timeEl) timeEl.textContent = formatTime(state.elapsedTime);
+      updateSnowParticles(dt);
+      updateHUD(dt);
+    } else {
+      updatePhysics(0);
     }
-
     updateAudio();
     renderer.render(scene, camera);
   }
