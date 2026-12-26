@@ -1451,7 +1451,7 @@ contactShadow.rotation.x = -Math.PI / 2;
 contactShadow.position.y = 0.025;
 carRoot.add(contactShadow);
 
-// Светодиодные фары E63
+// Светодиодные фары E63 (светим вперёд по -Z)
 const headLightL = new THREE.SpotLight(0xeef6ff, 2.8, 95, 0.56, 0.48, 1.1);
 headLightL.position.set(-0.74, 0.78, -2.05);
 headLightL.target.position.set(-1.1, 0.1, -26);
@@ -1466,41 +1466,51 @@ let steeringWheelPivot = null;
 const allWheelMeshes = [];
 
 function setupSteeringWheelPivot(carModel) {
+  carBodyGroup.updateMatrixWorld(true);
   let foundWheel = null;
-  const nameRegex = /(steer|wheel_s|steering|rul|volant|baranka)/i;
+  const nameRegex = /(steer|wheel_s|steering|rul|volant|lenkrad|baranka)/i;
 
   // 1. Поиск по имени узла в иерархии e63.glb
   carModel.traverse((obj) => {
     if (foundWheel) return;
-    if (obj.name && nameRegex.test(obj.name) && !/(tire|rim|disk|brake|caliper|fl|fr|rl|rr)/i.test(obj.name)) {
+    if (obj.name && nameRegex.test(obj.name) && !/(tire|tyre|rim|disk|brake|caliper|fl|fr|rl|rr)/i.test(obj.name)) {
       foundWheel = obj;
     }
   });
 
-  // 2. Поиск по координатам водительской зоны салона E63
+  // 2. Поиск по координатам водительской зоны салона (нос смотрит на -Z, водитель слева X < 0)
   if (!foundWheel) {
     const box = new THREE.Box3();
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
+    let bestScore = Infinity;
 
     carModel.traverse((obj) => {
-      if (foundWheel || !obj.isMesh) return;
+      if (!obj.isMesh) return;
       box.setFromObject(obj);
+      if (box.isEmpty()) return;
       box.getCenter(center);
       box.getSize(size);
+      carBodyGroup.worldToLocal(center);
 
-      const inDriverX = center.x > -0.60 && center.x < -0.16;
-      const inDriverY = center.y > 0.76 && center.y < 1.18;
-      const inDriverZ = center.z > -0.72 && center.z < -0.16;
-      const validSize = size.x > 0.22 && size.x < 0.50 && size.y > 0.22 && size.y < 0.50;
+      const maxDim = Math.max(size.x, size.y, size.z);
+      const minDim = Math.min(size.x, size.y, size.z);
+      const inDriverX = center.x > -0.64 && center.x < -0.14;
+      const inDriverY = center.y > 0.70 && center.y < 1.22;
+      const inDriverZ = center.z > -0.95 && center.z < -0.15;
 
-      if (inDriverX && inDriverY && inDriverZ && validSize) {
-        foundWheel = obj;
+      if (inDriverX && inDriverY && inDriverZ && maxDim > 0.24 && maxDim < 0.52 && minDim < 0.28) {
+        const dist = Math.hypot(center.x + 0.37, center.y - 0.92, center.z + 0.52);
+        if (dist < bestScore) {
+          bestScore = dist;
+          foundWheel = obj;
+        }
       }
     });
   }
 
   if (foundWheel && foundWheel.parent) {
+    carBodyGroup.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(foundWheel);
     const centerWorld = box.getCenter(new THREE.Vector3());
     const parent = foundWheel.parent;
@@ -1508,13 +1518,17 @@ function setupSteeringWheelPivot(carModel) {
 
     const pivot = new THREE.Group();
     pivot.position.copy(centerLocal);
-    pivot.rotation.x = 0.36;
+    pivot.rotation.x = 0.38;
     parent.add(pivot);
 
-    parent.remove(foundWheel);
-    foundWheel.position.sub(centerLocal);
-    foundWheel.rotation.x -= 0.36;
-    pivot.add(foundWheel);
+    if (typeof pivot.attach === 'function') {
+      pivot.attach(foundWheel);
+    } else {
+      parent.remove(foundWheel);
+      foundWheel.position.sub(centerLocal);
+      foundWheel.rotation.x -= 0.38;
+      pivot.add(foundWheel);
+    }
     steeringWheelPivot = pivot;
   }
 }
@@ -1534,7 +1548,7 @@ function enhanceE63Materials(carModel) {
       }
     });
 
-    if (child.name && /(wheel|tire|rim)/i.test(child.name) && !/steer/i.test(child.name)) {
+    if (child.name && /(wheel|tire|tyre|rim)/i.test(child.name) && !/steer/i.test(child.name)) {
       allWheelMeshes.push(child);
     }
   });
@@ -1601,13 +1615,18 @@ function loadE63Model() {
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
         model.scale.setScalar(4.92 / maxDim);
 
+        // Разворачиваем модель носом по -Z (в оригинальном GLB нос смотрит в +Z)
+        model.rotation.y = Math.PI;
+        model.updateMatrixWorld(true);
+
         const scaledBox = new THREE.Box3().setFromObject(model);
         const center = scaledBox.getCenter(new THREE.Vector3());
         model.position.set(-center.x, -scaledBox.min.y, -center.z);
+        model.updateMatrixWorld(true);
 
         enhanceE63Materials(model);
-        setupSteeringWheelPivot(model);
         carBodyGroup.add(model);
+        setupSteeringWheelPivot(model);
 
         state.e63Loaded = true;
         updateModelStatus();
@@ -1881,7 +1900,7 @@ function updatePhysics(dt) {
   carBodyGroup.rotation.z = -lateralSpeed * 0.016;
   carBodyGroup.rotation.x = -slopePitch + (state.brake - state.throttle * 0.55) * 0.018;
 
-  state.wheelSpinAngle -= state.speed * dt * 2.85;
+  state.wheelSpinAngle += state.speed * dt * 2.85;
   for (let i = 0; i < allWheelMeshes.length; i++) {
     allWheelMeshes[i].rotation.x = state.wheelSpinAngle;
   }
@@ -1920,6 +1939,8 @@ const speedEl = document.getElementById('speedVal') || document.getElementById('
 const gearEl = document.getElementById('gearVal');
 const rpmEl = document.getElementById('rpmVal');
 const fpsEl = document.getElementById('fpsCounter');
+const distEl = document.getElementById('distVal') || document.getElementById('distanceVal');
+const timeEl = document.getElementById('timeVal') || document.getElementById('timerVal');
 const pacenoteEl = document.getElementById('pacenoteBox') || document.querySelector('.pacenote-box');
 
 function updateHudAndPacenotes() {
@@ -1927,6 +1948,12 @@ function updateHudAndPacenotes() {
   if (speedEl) speedEl.textContent = `${kmh}`;
   if (gearEl) gearEl.textContent = state.gear === -1 ? 'R' : `${state.gear}`;
   if (rpmEl) rpmEl.textContent = `${Math.round(state.rpm)}`;
+  if (distEl) distEl.textContent = `${(state.distance / 1000).toFixed(2)} км`;
+  if (timeEl) {
+    const mins = Math.floor(state.elapsedTime / 60);
+    const secs = (state.elapsedTime % 60).toFixed(2).padStart(5, '0');
+    timeEl.textContent = `${mins}:${secs}`;
+  }
 
   if (pacenoteEl) {
     const curSeg = Math.floor(-state.z / SEGMENT_LEN);
@@ -1956,11 +1983,44 @@ function applyGraphicsPreset(preset) {
   if (preset === 'min') state.drawDist = Math.min(state.drawDist, 180);
   if (preset === 'ultra' && state.drawDist < 380) state.drawDist = 420;
 
+  updateSettingsButtonsHighlight();
   applyEnvironmentAndAtmosphere();
   saveSettings();
 }
 
-// --- ПРИВЯЗКА КНОПОК УПРАВЛЕНИЯ, МЕНЮ И НАСТРОЕК ---
+// --- АВТО-СОЗДАНИЕ КНОПКИ «ВИД / 3-Е ЛИЦО» И ПРИВЯЗКА ВСЕХ КНОПОК НАСТРОЕК ---
+let btnCamView = document.getElementById('btnCamView');
+if (!btnCamView) {
+  const weatherBtn = document.getElementById('btnWeather');
+  if (weatherBtn && weatherBtn.parentElement) {
+    btnCamView = document.createElement('button');
+    btnCamView.id = 'btnCamView';
+    btnCamView.type = 'button';
+    btnCamView.className = weatherBtn.className || 'top-btn';
+    btnCamView.style.padding = '0 12px';
+    btnCamView.style.fontWeight = '700';
+    btnCamView.style.fontSize = '13px';
+    weatherBtn.parentElement.insertBefore(btnCamView, weatherBtn);
+  }
+}
+
+function syncCamButtonLabel() {
+  if (btnCamView) {
+    btnCamView.textContent = state.thirdPerson ? '3-е лицо' : 'Салон';
+  }
+}
+syncCamButtonLabel();
+
+if (btnCamView) {
+  btnCamView.addEventListener('click', () => {
+    state.thirdPerson = !state.thirdPerson;
+    state.lookYaw = 0;
+    state.lookPitch = 0;
+    syncCamButtonLabel();
+    saveSettings();
+  });
+}
+
 function bindHoldControl(id, key) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -1996,6 +2056,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') controls.handbrake = true;
   if (e.code === 'KeyC') {
     state.thirdPerson = !state.thirdPerson;
+    syncCamButtonLabel();
     saveSettings();
   }
 });
@@ -2008,48 +2069,150 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space') controls.handbrake = false;
 });
 
+function closeSettingsModal() {
+  state.started = true;
+  state.paused = false;
+  if (menuModalEl) menuModalEl.style.display = 'none';
+  const settingsModal = document.getElementById('settingsModal');
+  if (settingsModal) settingsModal.style.display = 'none';
+  syncStartMenuOverlay();
+  initAudio();
+}
+
+function resetRacePosition() {
+  state.z = 0;
+  state.x = getRoadCenterX(0) + 2.3;
+  state.y = getRoadHeightY(0);
+  state.heading = Math.atan2(-getRoadSlopeX(0), -1);
+  state.vx = 0;
+  state.vz = 0;
+  state.speed = 0;
+  state.yawRate = 0;
+  state.distance = 0;
+  state.elapsedTime = 0;
+  clearSnowTracks();
+  initHighway();
+}
+
 if (btnStartEl) {
-  btnStartEl.addEventListener('click', () => {
-    state.started = true;
-    state.paused = false;
-    if (menuModalEl) menuModalEl.style.display = 'none';
-    syncStartMenuOverlay();
-    initAudio();
-  });
+  btnStartEl.addEventListener('click', closeSettingsModal);
 }
 
 const btnMenu = document.getElementById('btnMenu') || document.getElementById('btnPause');
 if (btnMenu) {
   btnMenu.addEventListener('click', () => {
     state.paused = !state.paused;
-    if (menuModalEl) menuModalEl.style.display = state.paused ? 'flex' : 'none';
+    const settingsModal = document.getElementById('settingsModal');
+    const targetModal = settingsModal || menuModalEl;
+    if (targetModal) targetModal.style.display = state.paused ? 'flex' : 'none';
     syncStartMenuOverlay();
   });
 }
 
-const btnReset = document.getElementById('btnReset');
-if (btnReset) {
-  btnReset.addEventListener('click', () => {
-    state.x = getRoadCenterX(state.z);
-    state.y = getRoadHeightY(state.z);
-    state.heading = Math.atan2(-getRoadSlopeX(state.z), -1);
-    state.vx = 0;
-    state.vz = 0;
-    state.speed = 0;
-    state.yawRate = 0;
-    clearSnowTracks();
+// Панель настройки посадки «Настроить» (#cockpitDrawer)
+const cockpitDrawer = document.getElementById('cockpitDrawer');
+const btnCockpit = document.getElementById('btnCockpit') || document.getElementById('btnCustomize');
+const btnCloseCockpit = document.getElementById('btnCloseCockpit') || document.getElementById('closeCockpit');
+
+if (btnCockpit && cockpitDrawer) {
+  btnCockpit.addEventListener('click', () => {
+    state.drawerOpen = !state.drawerOpen;
+    cockpitDrawer.classList.toggle('open', state.drawerOpen);
+    cockpitDrawer.style.display = state.drawerOpen ? 'block' : '';
+  });
+}
+if (btnCloseCockpit && cockpitDrawer) {
+  btnCloseCockpit.addEventListener('click', () => {
+    state.drawerOpen = false;
+    cockpitDrawer.classList.remove('open');
+    cockpitDrawer.style.display = '';
   });
 }
 
-const btnCamView = document.getElementById('btnCamView');
-if (btnCamView) {
-  btnCamView.addEventListener('click', () => {
-    state.thirdPerson = !state.thirdPerson;
-    state.lookYaw = 0;
-    state.lookPitch = 0;
-    saveSettings();
+// Универсальная привязка всех кнопок в модалке НАСТРОЙКИ
+function updateSettingsButtonsHighlight() {
+  const gfxLabelMap = {
+    'мин': 'min',
+    'средн': 'med',
+    'высок': 'high',
+    'макс': 'max',
+    'ультра': 'ultra'
+  };
+
+  document.querySelectorAll('button').forEach((btn) => {
+    const txt = (btn.textContent || '').trim().toLowerCase();
+    const attrGfx = btn.getAttribute('data-gfx') || gfxLabelMap[txt];
+    if (attrGfx && ['min', 'med', 'high', 'max', 'ultra'].includes(attrGfx)) {
+      btn.classList.toggle('active', state.gfx === attrGfx);
+    }
+
+    const parentTxt = (btn.parentElement && btn.parentElement.parentElement
+      ? btn.parentElement.parentElement.textContent
+      : '').toLowerCase();
+
+    if (parentTxt.includes('fps')) {
+      if (txt === 'вкл') btn.classList.toggle('active', state.showFps);
+      if (txt === 'выкл') btn.classList.toggle('active', !state.showFps);
+    }
+    if (parentTxt.includes('звук') || parentTxt.includes('v8')) {
+      if (txt === 'вкл') btn.classList.toggle('active', state.soundEnabled);
+      if (txt === 'выкл') btn.classList.toggle('active', !state.soundEnabled);
+    }
   });
+
+  if (fpsEl) fpsEl.style.display = state.showFps ? '' : 'none';
 }
+
+document.querySelectorAll('button').forEach((btn) => {
+  const txt = (btn.textContent || '').trim().toLowerCase();
+  const id = btn.id || '';
+
+  if (txt === 'продолжить' || txt === '×' || txt === '✕' || id === 'btnResume' || id === 'btnCloseSettings') {
+    btn.addEventListener('click', closeSettingsModal);
+  }
+
+  if (txt.includes('рестарт') || id === 'btnRestart') {
+    btn.addEventListener('click', () => {
+      resetRacePosition();
+      closeSettingsModal();
+    });
+  }
+
+  const gfxMap = { 'мин': 'min', 'средн': 'med', 'высок': 'high', 'макс': 'max', 'ультра': 'ultra' };
+  const preset = btn.getAttribute('data-gfx') || gfxMap[txt];
+  if (preset) {
+    btn.addEventListener('click', () => applyGraphicsPreset(preset));
+  }
+
+  const parentTxt = (btn.parentElement && btn.parentElement.parentElement
+    ? btn.parentElement.parentElement.textContent
+    : '').toLowerCase();
+
+  if (parentTxt.includes('fps') && (txt === 'вкл' || txt === 'выкл')) {
+    btn.addEventListener('click', () => {
+      state.showFps = txt === 'вкл';
+      updateSettingsButtonsHighlight();
+      saveSettings();
+    });
+  }
+
+  if ((parentTxt.includes('звук') || parentTxt.includes('v8')) && (txt === 'вкл' || txt === 'выкл')) {
+    btn.addEventListener('click', () => {
+      state.soundEnabled = txt === 'вкл';
+      if (state.soundEnabled) initAudio();
+      updateSettingsButtonsHighlight();
+      saveSettings();
+    });
+  }
+
+  if (txt === 'настроить' && cockpitDrawer && !btnCockpit) {
+    btn.addEventListener('click', () => {
+      state.drawerOpen = !state.drawerOpen;
+      cockpitDrawer.classList.toggle('open', state.drawerOpen);
+      cockpitDrawer.style.display = state.drawerOpen ? 'block' : '';
+    });
+  }
+});
 
 const btnWeather = document.getElementById('btnWeather');
 if (btnWeather) {
@@ -2097,13 +2260,6 @@ seatSliders.forEach((item) => {
     state[item.key] = parseFloat(e.target.value);
     if (lbl) lbl.textContent = item.fmt(state[item.key]);
     saveSettings();
-  });
-});
-
-document.querySelectorAll('[data-gfx]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const preset = btn.getAttribute('data-gfx');
-    if (preset) applyGraphicsPreset(preset);
   });
 });
 
