@@ -1,13 +1,14 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   1-е и 3-е лицо, физическая модель звука V8 Cross-Plane AMG,
-   полная карта спереди и сзади, сочные АЗС «Роснефть» и дома, дрифт.
+   1-е и 3-е лицо, настоящая модель mercedes-benz_amg_e63_brabus_800 2.glb,
+   басовый звук V8 Cross-Plane AMG без писка, полная карта спереди и сзади,
+   сочные АЗС «Роснефть» и дома, зимний дрифт.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v16';
+  const STORAGE_KEY = 'minus34_rally_settings_v17';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -264,7 +265,7 @@
   dirLight.position.set(45, 70, 30);
   scene.add(dirLight);
 
-  const cabinLight = new THREE.PointLight(0xffdcb8, 0.55, 2.4);
+  const cabinLight = new THREE.PointLight(0xffdcb8, 0.62, 2.5);
   cabinLight.position.set(-0.20, 1.24, -0.35);
 
   const headlightLeft = new THREE.SpotLight(0xffc978, 13.5, 175, Math.PI / 3.0, 0.52, 0.78);
@@ -1143,7 +1144,7 @@
   scene.add(snowNear);
   scene.add(snowFar);
 
-  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (e63.glb) ---
+  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (ТВОЙ НАСТОЯЩИЙ .GLB) ---
   const carGroup = new THREE.Group();
   carGroup.add(cabinLight);
   carGroup.add(headlightLeft);
@@ -1156,59 +1157,69 @@
   const wheelSpinGroup = new THREE.Group();
   let rpmArrowNode = null;
 
+  function setupLoadedE63(gltf) {
+    const model = gltf.scene;
+    model.traverse((child) => {
+      if (child.isMesh) {
+        child.frustumCulled = false;
+        child.visible = true;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          m.side = THREE.DoubleSide;
+          const nameLow = ((child.name || '') + ' ' + (m.name || '')).toLowerCase();
+          const isGlass = nameLow.includes('glass') || nameLow.includes('window') || nameLow.includes('windshield');
+          if (!isGlass) {
+            m.transparent = false;
+            m.opacity = 1.0;
+            m.depthWrite = true;
+          }
+          m.needsUpdate = true;
+        });
+      }
+      const lowerName = (child.name || '').toLowerCase();
+      if (lowerName === 'wheelspingroup' || lowerName.includes('steering')) {
+        child.add(wheelSpinGroup);
+        wheelSpinGroup.userData.targetNode = child;
+      }
+      if (lowerName.includes('arrow_rpm') || lowerName.includes('tach')) {
+        rpmArrowNode = child;
+      }
+    });
+
+    carGroup.add(model);
+    state.e63Loaded = true;
+    updateModelStatus();
+  }
+
   if (typeof THREE.GLTFLoader !== 'undefined') {
     const loader = new THREE.GLTFLoader();
-    loader.load(
-      'e63.glb',
-      (gltf) => {
-        const model = gltf.scene;
+    const modelCandidates = [
+      encodeURI('mercedes-benz_amg_e63_brabus_800 2.glb'),
+      'e63.glb'
+    ];
 
-        model.traverse((child) => {
-          if (child.isMesh) {
-            child.frustumCulled = false;
-            child.visible = true;
-            const mats = Array.isArray(child.material) ? child.material : [child.material];
-            mats.forEach((m) => {
-              if (!m) return;
-              m.side = THREE.DoubleSide;
-              const nameLow = ((child.name || '') + ' ' + (m.name || '')).toLowerCase();
-              const isGlass = nameLow.includes('glass') || nameLow.includes('window') || nameLow.includes('windshield');
-              if (!isGlass) {
-                m.transparent = false;
-                m.opacity = 1.0;
-                m.depthWrite = true;
-              }
-              m.needsUpdate = true;
-            });
-          }
-          const lowerName = (child.name || '').toLowerCase();
-          if (lowerName === 'wheelspingroup' || lowerName.includes('steering')) {
-            child.add(wheelSpinGroup);
-            wheelSpinGroup.userData.targetNode = child;
-          }
-          if (lowerName.includes('arrow_rpm') || lowerName.includes('tach')) {
-            rpmArrowNode = child;
-          }
-        });
-
-        carGroup.add(model);
+    const tryLoadModel = (idx) => {
+      if (idx >= modelCandidates.length) {
         state.e63Loaded = true;
         updateModelStatus();
-      },
-      undefined,
-      () => {
-        state.e63Loaded = true;
-        updateModelStatus();
+        return;
       }
-    );
+      loader.load(
+        modelCandidates[idx],
+        setupLoadedE63,
+        undefined,
+        () => tryLoadModel(idx + 1)
+      );
+    };
+
+    tryLoadModel(0);
   }
-  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO (CROSS-PLANE) ---
+  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO (БЕЗ ПИСКА) ---
   let audioCtx = null;
   let masterEngineGain = null;
   let exhaustFilter = null;
   let mufflerResonance = null;
-  let turboOsc = null;
-  let turboGain = null;
   let tireNoiseGain = null;
   let tireFilter = null;
 
@@ -1267,27 +1278,27 @@
         const white = Math.random() * 2 - 1;
         v8RumbleNoise = v8RumbleNoise * 0.82 + white * 0.18;
 
-        const subThump = Math.sin(v8Phase * Math.PI * 2) * v8SubEnv * 0.75;
-        const bark = (v8PulseEnv * 0.85 + v8RumbleNoise * v8PulseEnv * (0.45 + load * 0.55));
-        out[i] = (subThump + bark) * 0.9;
+        const subThump = Math.sin(v8Phase * Math.PI * 2) * v8SubEnv * 0.78;
+        const bark = (v8PulseEnv * 0.88 + v8RumbleNoise * v8PulseEnv * (0.45 + load * 0.55));
+        out[i] = (subThump + bark) * 0.92;
       }
     };
 
     const bassShelf = audioCtx.createBiquadFilter();
     bassShelf.type = 'lowshelf';
     bassShelf.frequency.value = 115;
-    bassShelf.gain.value = 11.0;
+    bassShelf.gain.value = 11.5;
 
     mufflerResonance = audioCtx.createBiquadFilter();
     mufflerResonance.type = 'peaking';
     mufflerResonance.frequency.value = 165;
     mufflerResonance.Q.value = 2.2;
-    mufflerResonance.gain.value = 7.5;
+    mufflerResonance.gain.value = 8.0;
 
     exhaustFilter = audioCtx.createBiquadFilter();
     exhaustFilter.type = 'lowpass';
     exhaustFilter.frequency.value = 380;
-    exhaustFilter.Q.value = 1.8;
+    exhaustFilter.Q.value = 1.6;
 
     const shaper = audioCtx.createWaveShaper();
     shaper.curve = makeExhaustSaturationCurve(2.4);
@@ -1299,14 +1310,6 @@
     shaper.connect(masterEngineGain);
     masterEngineGain.connect(audioCtx.destination);
 
-    turboGain = audioCtx.createGain();
-    turboGain.gain.value = 0.0;
-    turboOsc = audioCtx.createOscillator();
-    turboOsc.type = 'sine';
-    turboOsc.frequency.value = 2100;
-    turboOsc.connect(turboGain);
-    turboGain.connect(audioCtx.destination);
-
     const noiseLen = audioCtx.sampleRate * 2;
     const noiseBuf = audioCtx.createBuffer(1, noiseLen, audioCtx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1316,9 +1319,8 @@
     tireSrc.loop = true;
 
     tireFilter = audioCtx.createBiquadFilter();
-    tireFilter.type = 'bandpass';
-    tireFilter.frequency.value = 750;
-    tireFilter.Q.value = 0.9;
+    tireFilter.type = 'lowpass';
+    tireFilter.frequency.value = 420;
 
     tireNoiseGain = audioCtx.createGain();
     tireNoiseGain.gain.value = 0.0;
@@ -1326,7 +1328,6 @@
     tireFilter.connect(tireNoiseGain);
     tireNoiseGain.connect(audioCtx.destination);
 
-    turboOsc.start();
     tireSrc.start();
   }
 
@@ -1337,29 +1338,9 @@
     if (!audioCtx || !state.soundEnabled) return;
     const now = audioCtx.currentTime;
 
-    const boffLen = Math.floor(audioCtx.sampleRate * 0.22);
-    const boffBuf = audioCtx.createBuffer(1, boffLen, audioCtx.sampleRate);
-    const boffData = boffBuf.getChannelData(0);
-    for (let i = 0; i < boffLen; i++) {
-      boffData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.065));
-    }
-    const boffSrc = audioCtx.createBufferSource();
-    boffSrc.buffer = boffBuf;
-    const boffHp = audioCtx.createBiquadFilter();
-    boffHp.type = 'bandpass';
-    boffHp.frequency.value = 2400;
-    boffHp.Q.value = 2.0;
-    const boffGain = audioCtx.createGain();
-    boffGain.gain.setValueAtTime(0.16, now);
-    boffGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    boffSrc.connect(boffHp);
-    boffHp.connect(boffGain);
-    boffGain.connect(audioCtx.destination);
-    boffSrc.start(now);
-
     const pops = 2 + Math.floor(Math.random() * 3);
     for (let p = 0; p < pops; p++) {
-      const startAt = now + 0.05 + p * (0.075 + Math.random() * 0.04);
+      const startAt = now + 0.04 + p * (0.075 + Math.random() * 0.04);
       const bufSize = Math.floor(audioCtx.sampleRate * 0.16);
       const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
       const data = buf.getChannelData(0);
@@ -1371,7 +1352,7 @@
 
       const lp = audioCtx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 340 + Math.random() * 180;
+      lp.frequency.value = 320 + Math.random() * 160;
 
       const popGain = audioCtx.createGain();
       popGain.gain.setValueAtTime(0.55, startAt);
@@ -1390,26 +1371,22 @@
 
     if (!audioCtx || !state.soundEnabled || state.paused) {
       if (masterEngineGain) masterEngineGain.gain.value = 0;
-      if (turboGain) turboGain.gain.value = 0;
       if (tireNoiseGain) tireNoiseGain.gain.value = 0;
       return;
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
-    const filterFreq = 260 + rpmNorm * 1150 + load * 680;
+    const filterFreq = 260 + rpmNorm * 950 + load * 520;
     exhaustFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
-    mufflerResonance.frequency.setTargetAtTime(135 + rpmNorm * 160, audioCtx.currentTime, 0.05);
+    mufflerResonance.frequency.setTargetAtTime(135 + rpmNorm * 145, audioCtx.currentTime, 0.05);
 
-    const engineVol = 0.42 + load * 0.34 + rpmNorm * 0.24;
+    const engineVol = 0.44 + load * 0.32 + rpmNorm * 0.24;
     masterEngineGain.gain.setTargetAtTime(engineVol, audioCtx.currentTime, 0.04);
-
-    turboOsc.frequency.setTargetAtTime(2000 + rpmNorm * 3200, audioCtx.currentTime, 0.07);
-    turboGain.gain.setTargetAtTime(load * rpmNorm * 0.025, audioCtx.currentTime, 0.07);
 
     const speedNorm = Math.min(1, Math.abs(state.speed) / 42);
     const driftSlip = Math.min(1, Math.abs(state.driftAngle) * 1.6);
-    tireFilter.frequency.setTargetAtTime(620 + driftSlip * 520, audioCtx.currentTime, 0.05);
-    const tireVol = speedNorm * (0.04 + state.snowDepth * 0.11 + driftSlip * 0.18);
+    tireFilter.frequency.setTargetAtTime(360 + driftSlip * 260, audioCtx.currentTime, 0.05);
+    const tireVol = speedNorm * (0.03 + state.snowDepth * 0.09 + driftSlip * 0.12);
     tireNoiseGain.gain.setTargetAtTime(tireVol, audioCtx.currentTime, 0.05);
   }
 
@@ -1609,7 +1586,7 @@
       scene.fog.density = 0.0064;
       hemiLight.intensity = 0.62;
       dirLight.intensity = 0.48;
-      cabinLight.intensity = 0.55;
+      cabinLight.intensity = 0.62;
       headlightLeft.intensity = 13.5;
       headlightRight.intensity = 13.5;
       fogGlowLight.intensity = 2.8;
