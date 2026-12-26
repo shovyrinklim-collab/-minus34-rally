@@ -21,12 +21,13 @@ jobs:
           sudo xcode-select -s $(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
           xcodebuild -version
 
-      - name: Bundle Three.js & GLB assets into www
+      - name: Bundle Three.js r128 & GLB assets into www
         run: |
           set -e
           mkdir -p www
-          curl -sL "https://cloudflare.com" -o www/three.min.js
-          curl -sL "https://jsdelivr.net" -o www/GLTFLoader.js
+          npm install --no-save three@0.128.0
+          cp node_modules/three/build/three.min.js www/three.min.js
+          cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
 
           GLB_FILE=$(find www -maxdepth 1 -name "*.glb" | head -n 1)
           if [ -n "$GLB_FILE" ] && [ "$GLB_FILE" != "www/e63.glb" ]; then
