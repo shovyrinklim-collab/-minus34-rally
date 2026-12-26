@@ -1,13 +1,14 @@
 /* ==========================================================================
-   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v19)
-   Развёрнутая по ходу движения 3D-модель GLB, сочный рык 4.0 V8 Bi-Turbo
-   на разгоне + турбины, 1-е и 3-е лицо, полная зимняя трасса 360°.
+   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v20)
+   Оригинальные прозрачные стёкла и материалы GLB, вращение и выворот колёс,
+   снегопад, реалистичные АЗС «Роснефть» справа и слева каждые ~1000 м,
+   подсказки до АЗС и предупреждение «СУГРОБ — Вернитесь на дорогу».
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v19';
+  const STORAGE_KEY = 'minus34_rally_settings_v20';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -78,6 +79,7 @@
     yawRate: 0,
     steer: 0,
     steerVisual: 0,
+    wheelSpinAngle: 0,
     driftAngle: 0,
     x: 2.3,
     y: 0,
@@ -106,7 +108,7 @@
   if (menuModalEl) {
     menuModalEl.style.background = '#05070b';
     menuModalEl.style.backdropFilter = 'none';
-    menuModalEl.style.webkitBackdropFilter = 'none';
+    menuModalEl.webkitBackdropFilter = 'none';
   }
 
   // --- THREE.JS РЕНДЕРЕР ---
@@ -120,7 +122,7 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.12;
 
   const scene = new THREE.Scene();
 
@@ -257,14 +259,17 @@
   camera.rotation.order = 'YXZ';
 
   // --- ОСВЕЩЕНИЕ И ФАРЫ MERCEDES-AMG E63 ---
-  const hemiLight = new THREE.HemisphereLight(0x8aa4c2, 0x1c2533, 0.65);
+  const hemiLight = new THREE.HemisphereLight(0x9fb8d6, 0x263245, 0.95);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xc8dcf0, 0.55);
+  const dirLight = new THREE.DirectionalLight(0xdbeafe, 0.85);
   dirLight.position.set(45, 70, 30);
   scene.add(dirLight);
 
-  const cabinLight = new THREE.PointLight(0xffdcb8, 0.72, 2.6);
+  const carFillLight = new THREE.PointLight(0xdce8f8, 1.35, 9.5);
+  carFillLight.position.set(0, 2.6, 0.5);
+
+  const cabinLight = new THREE.PointLight(0xffdcb8, 0.85, 2.8);
   cabinLight.position.set(-0.20, 1.24, -0.35);
 
   const headlightLeft = new THREE.SpotLight(0xffc978, 13.5, 175, Math.PI / 3.0, 0.52, 0.78);
@@ -282,8 +287,8 @@
     c.width = 64; c.height = 64;
     const ctx = c.getContext('2d');
     const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255, 246, 232, 1)');
-    grad.addColorStop(0.45, 'rgba(235, 238, 245, 0.80)');
+    grad.addColorStop(0, 'rgba(255, 250, 240, 1)');
+    grad.addColorStop(0.45, 'rgba(235, 242, 252, 0.85)');
     grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 64);
@@ -579,7 +584,7 @@
     roughness: 0.88
   });
 
-  // --- ГЕОМЕТРИЯ МАГИСТРАЛИ (ВПЕРЁД И НАЗАД ОТ СПАВНА) ---
+  // --- ГЕОМЕТРИЯ МАГИСТРАЛИ И АЗС «РОСНЕФТЬ» КАЖДЫЕ ~1000 М (СПРАВА / СЛЕВА) ---
   const ROAD_HALF_WIDTH = 5.8;
   const SEGMENT_LEN = 36;
   const NUM_SEGMENTS = 26;
@@ -587,6 +592,34 @@
   const trackSegments = [];
   const gasLights = [];
   const streetLights = [];
+
+  function getGasInfoForBucket(bucket) {
+    const jitter = ((Math.abs(bucket * 7 + 3) % 5) - 2);
+    const segIndex = bucket * 28 + 25 + jitter;
+    const side = Math.abs(bucket) % 2 === 0 ? 1 : -1;
+    return { segIndex, side };
+  }
+
+  function getGasStationAtSegment(segIndex) {
+    const approxBucket = Math.round((segIndex - 25) / 28);
+    for (let b = approxBucket - 1; b <= approxBucket + 1; b++) {
+      const info = getGasInfoForBucket(b);
+      if (info.segIndex === segIndex) return info;
+    }
+    return null;
+  }
+
+  function getNextGasStation(curSeg) {
+    const approxBucket = Math.floor((curSeg - 25) / 28);
+    let best = null;
+    for (let b = approxBucket - 1; b <= approxBucket + 3; b++) {
+      const info = getGasInfoForBucket(b);
+      if (info.segIndex >= curSeg - 1) {
+        if (!best || info.segIndex < best.segIndex) best = info;
+      }
+    }
+    return best;
+  }
 
   function getRoadCenterX(z) {
     return (
@@ -752,79 +785,86 @@
     return lamp;
   }
 
-  function createGasStation() {
+  function createGasStation(sideSign) {
+    const s = sideSign === -1 ? -1 : 1;
     const azs = new THREE.Group();
 
     const apron = new THREE.Mesh(
-      new THREE.BoxGeometry(19, 0.18, 52),
-      new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.68, metalness: 0.12 })
+      new THREE.BoxGeometry(21, 0.18, 62),
+      new THREE.MeshStandardMaterial({ color: 0x1a1f28, roughness: 0.64, metalness: 0.12 })
     );
-    apron.position.set(12.2, -0.02, 0);
+    apron.position.set(s * 13.0, -0.02, 0);
     azs.add(apron);
 
+    const backSnow = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 64), snowMat);
+    backSnow.position.set(s * 23.8, 0.35, 0);
+    azs.add(backSnow);
+
     const shop = new THREE.Mesh(
-      new THREE.BoxGeometry(8.2, 4.2, 15.5),
+      new THREE.BoxGeometry(8.4, 4.3, 16.5),
       new THREE.MeshStandardMaterial({ color: 0x222730, roughness: 0.65 })
     );
-    shop.position.set(17.8, 2.1, -3.5);
+    shop.position.set(s * 18.6, 2.15, -3.5);
     azs.add(shop);
 
     const shopTrimYellow = new THREE.Mesh(
-      new THREE.BoxGeometry(8.6, 0.55, 16.0),
+      new THREE.BoxGeometry(8.8, 0.55, 17.0),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 })
     );
-    shopTrimYellow.position.set(17.8, 4.15, -3.5);
+    shopTrimYellow.position.set(s * 18.6, 4.25, -3.5);
     azs.add(shopTrimYellow);
 
     const shopTrimOrange = new THREE.Mesh(
-      new THREE.BoxGeometry(8.65, 0.22, 16.05),
+      new THREE.BoxGeometry(8.85, 0.22, 17.05),
       new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 })
     );
-    shopTrimOrange.position.set(17.8, 3.80, -3.5);
+    shopTrimOrange.position.set(s * 18.6, 3.90, -3.5);
     azs.add(shopTrimOrange);
 
-    const shopSnow = new THREE.Mesh(
-      new THREE.BoxGeometry(8.4, 0.3, 15.8),
-      treeSnowMat
-    );
-    shopSnow.position.set(17.8, 4.52, -3.5);
+    const shopSnow = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.32, 16.8), treeSnowMat);
+    shopSnow.position.set(s * 18.6, 4.62, -3.5);
     azs.add(shopSnow);
 
     const windowGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(12.6, 2.55),
+      new THREE.PlaneGeometry(13.2, 2.6),
       new THREE.MeshBasicMaterial({ map: shopWindowTex })
     );
-    windowGlow.rotation.y = -Math.PI / 2;
-    windowGlow.position.set(13.68, 1.85, -3.5);
+    windowGlow.rotation.y = s === 1 ? -Math.PI / 2 : Math.PI / 2;
+    windowGlow.position.set(s * 14.36, 1.88, -3.5);
     azs.add(windowGlow);
 
     const canopyMain = new THREE.Mesh(
-      new THREE.BoxGeometry(9.4, 1.05, 20.5),
+      new THREE.BoxGeometry(9.8, 1.08, 22.0),
       new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.6 })
     );
-    canopyMain.position.set(9.8, 5.15, 2);
+    canopyMain.position.set(s * 10.2, 5.25, 2);
     azs.add(canopyMain);
 
     const canopyCeiling = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.8, 19.8),
+      new THREE.PlaneGeometry(9.2, 21.2),
       new THREE.MeshBasicMaterial({ color: 0xfff3d6, side: THREE.DoubleSide })
     );
     canopyCeiling.rotation.x = Math.PI / 2;
-    canopyCeiling.position.set(9.8, 4.61, 2);
+    canopyCeiling.position.set(s * 10.2, 4.70, 2);
     azs.add(canopyCeiling);
 
     const bannerMat = new THREE.MeshBasicMaterial({ map: rosneftBannerTex });
-    const leftBanner = new THREE.Mesh(new THREE.PlaneGeometry(20.2, 1.02), bannerMat);
-    leftBanner.rotation.y = -Math.PI / 2;
-    leftBanner.position.set(5.08, 5.15, 2);
-    azs.add(leftBanner);
+    const roadSideBanner = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 1.05), bannerMat);
+    roadSideBanner.rotation.y = s === 1 ? -Math.PI / 2 : Math.PI / 2;
+    roadSideBanner.position.set(s * 5.28, 5.25, 2);
+    azs.add(roadSideBanner);
 
-    const frontBanner = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 1.02), bannerMat);
-    frontBanner.position.set(9.8, 5.15, 12.27);
+    const frontBanner = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.05), bannerMat);
+    frontBanner.position.set(s * 10.2, 5.25, 13.03);
     azs.add(frontBanner);
 
-    const canopySnow = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.32, 20.6), treeSnowMat);
-    canopySnow.position.set(9.8, 5.8, 2);
+    const rearBanner = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.05), bannerMat);
+    rearBanner.rotation.y = Math.PI;
+    rearBanner.position.set(s * 10.2, 5.25, -9.03);
+    azs.add(rearBanner);
+
+    const canopySnow = new THREE.Mesh(new THREE.BoxGeometry(9.9, 0.34, 22.1), treeSnowMat);
+    canopySnow.position.set(s * 10.2, 5.92, 2);
     azs.add(canopySnow);
 
     const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.55 });
@@ -833,53 +873,64 @@
     const pumpBodyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
     const pumpTopMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 });
 
-    [-4.8, 8.8].forEach((zOff) => {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.7, 0.55), pillarMat);
-      pillar.position.set(9.8, 2.35, zOff);
+    [-5.2, 9.2].forEach((zOff) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 4.8, 0.56), pillarMat);
+      pillar.position.set(s * 10.2, 2.4, zOff);
       azs.add(pillar);
 
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.85, 0.6), yellowBandMat);
-      band.position.set(9.8, 1.5, zOff);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.88, 0.62), yellowBandMat);
+      band.position.set(s * 10.2, 1.5, zOff);
       azs.add(band);
 
-      const band2 = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.25, 0.61), orangeBandMat);
-      band2.position.set(9.8, 1.0, zOff);
+      const band2 = new THREE.Mesh(new THREE.BoxGeometry(0.63, 0.25, 0.63), orangeBandMat);
+      band2.position.set(s * 10.2, 1.0, zOff);
       azs.add(band2);
 
-      const island = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.24, 4.5), yellowBandMat);
-      island.position.set(9.8, 0.12, zOff + (zOff < 0 ? 1.2 : -1.2));
+      const island = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.24, 4.8), yellowBandMat);
+      island.position.set(s * 10.2, 0.12, zOff + (zOff < 0 ? 1.3 : -1.3));
       azs.add(island);
 
-      const pumpZ = zOff + (zOff < 0 ? 1.9 : -1.9);
-      const pumpLow = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.2, 0.7), pumpBodyMat);
-      pumpLow.position.set(9.8, 0.82, pumpZ);
+      const pumpZ = zOff + (zOff < 0 ? 2.0 : -2.0);
+      const pumpLow = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.22, 0.72), pumpBodyMat);
+      pumpLow.position.set(s * 10.2, 0.84, pumpZ);
       azs.add(pumpLow);
 
-      const pumpTop = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.8, 0.72), pumpTopMat);
-      pumpTop.position.set(9.8, 1.8, pumpZ);
+      const pumpTop = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.82, 0.74), pumpTopMat);
+      pumpTop.position.set(s * 10.2, 1.84, pumpZ);
       azs.add(pumpTop);
 
       const pumpDisplay = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.82, 0.4),
+        new THREE.PlaneGeometry(0.84, 0.42),
         new THREE.MeshBasicMaterial({ color: 0xfef08a })
       );
-      pumpDisplay.rotation.y = -Math.PI / 2;
-      pumpDisplay.position.set(9.25, 1.82, pumpZ);
+      pumpDisplay.rotation.y = s === 1 ? -Math.PI / 2 : Math.PI / 2;
+      pumpDisplay.position.set(s * 9.63, 1.85, pumpZ);
       azs.add(pumpDisplay);
     });
 
-    const canopyLight = new THREE.PointLight(0xffe4ad, 3.2, 28, 1.4);
-    canopyLight.position.set(9.8, 4.3, 2);
+    const canopyLight = new THREE.PointLight(0xffe4ad, 3.6, 32, 1.4);
+    canopyLight.position.set(s * 10.2, 4.4, 2);
     azs.add(canopyLight);
     gasLights.push(canopyLight);
 
-    const totem = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, 7.8, 0.52),
-      new THREE.MeshBasicMaterial({ map: rosneftTotemTex })
+    const totemGroup = new THREE.Group();
+    const totemBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.95, 8.2, 0.54),
+      new THREE.MeshStandardMaterial({ color: 0x11141a, roughness: 0.5 })
     );
-    totem.position.set(6.9, 3.9, 19.5);
-    totem.rotation.y = -0.22;
-    azs.add(totem);
+    totemGroup.add(totemBody);
+
+    const totemFaceMat = new THREE.MeshBasicMaterial({ map: rosneftTotemTex });
+    const faceFront = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 8.15), totemFaceMat);
+    faceFront.position.z = 0.28;
+    const faceBack = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 8.15), totemFaceMat);
+    faceBack.rotation.y = Math.PI;
+    faceBack.position.z = -0.28;
+    totemGroup.add(faceFront, faceBack);
+
+    totemGroup.position.set(s * 7.2, 4.1, 24.5);
+    totemGroup.rotation.y = s === 1 ? -0.22 : 0.22;
+    azs.add(totemGroup);
 
     return azs;
   }
@@ -905,6 +956,10 @@
     const group = new THREE.Group();
     const steps = 9;
     const stepLen = (zEnd - zStart) / steps;
+
+    const gasHere = getGasStationAtSegment(segIndex);
+    const gasPrev = getGasStationAtSegment(segIndex - 1);
+    const gasNext = getGasStationAtSegment(segIndex + 1);
 
     for (let s = 0; s < steps; s++) {
       const z0 = zStart + s * stepLen;
@@ -939,6 +994,7 @@
       group.add(groundPiece);
 
       [-1, 1].forEach((side) => {
+        if (gasHere && gasHere.side === side) return;
         const bank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.65, len + 0.25), snowMat);
         bank.position.set(
           (x0 + x1) * 0.5 + side * (ROAD_HALF_WIDTH + 1.9),
@@ -956,11 +1012,15 @@
     const cy = getRoadHeightY(zMidSeg);
     const yawSeg = Math.atan2(-getRoadSlopeX(zMidSeg), -1);
 
-    const isGasSeg = segIndex > 0 && segIndex % 14 === 0;
-    const isNearGasSeg = segIndex > 0 && (segIndex % 14 === 0 || (segIndex + 1) % 14 === 0 || (segIndex - 1) % 14 === 0);
+    const isNearGasSide = (side) => {
+      if (gasHere && gasHere.side === side) return true;
+      if (gasPrev && gasPrev.side === side) return true;
+      if (gasNext && gasNext.side === side) return true;
+      return false;
+    };
 
     [-1, 1].forEach((side) => {
-      if (side === 1 && isGasSeg) return;
+      if (gasHere && gasHere.side === side) return;
 
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, SEGMENT_LEN + 0.4), metalMat);
       rail.position.set(cx + side * (ROAD_HALF_WIDTH + 0.65), cy + 0.58, zMidSeg);
@@ -975,16 +1035,18 @@
       group.add(reflector);
     });
 
-    if (isGasSeg) {
-      const azs = createGasStation();
+    if (gasHere) {
+      const azs = createGasStation(gasHere.side);
       azs.position.set(cx, cy, zMidSeg);
       azs.rotation.y = yawSeg;
       group.add(azs);
     }
 
-    if (segIndex > 0 && (segIndex + 4) % 14 === 0) {
-      const sign = createRoadSign(gasAheadTex, 1);
-      sign.position.set(cx + (ROAD_HALF_WIDTH + 1.4), cy, zMidSeg);
+    const gas500m = getGasStationAtSegment(segIndex + 14);
+    if (gas500m) {
+      const s = gas500m.side;
+      const sign = createRoadSign(gasAheadTex, s);
+      sign.position.set(cx + s * (ROAD_HALF_WIDTH + 1.4), cy, zMidSeg);
       sign.rotation.y = yawSeg;
       group.add(sign);
     }
@@ -997,9 +1059,9 @@
     }
 
     const mod9 = ((segIndex % 9) + 9) % 9;
-    const hasHouses = !isNearGasSeg && (mod9 === 2 || mod9 === 3 || mod9 === 6);
+    const houseSide = mod9 === 6 ? -1 : 1;
+    const hasHouses = !isNearGasSide(houseSide) && (mod9 === 2 || mod9 === 3 || mod9 === 6);
     if (hasHouses) {
-      const houseSide = mod9 === 6 ? -1 : 1;
       const house = createVillageHouse(segIndex);
       house.position.set(cx + houseSide * (ROAD_HALF_WIDTH + 14.0), cy - 0.1, zMidSeg);
       house.rotation.y = houseSide === 1 ? yawSeg : yawSeg + Math.PI;
@@ -1008,24 +1070,26 @@
 
     if (segIndex % 2 === 0) {
       const side = (segIndex / 2) % 2 === 0 ? 1 : -1;
-      const lamp = createStreetLamp(side);
-      lamp.position.set(cx + side * (ROAD_HALF_WIDTH + 1.15), cy, zMidSeg);
-      lamp.rotation.y = yawSeg;
-      group.add(lamp);
+      if (!(gasHere && gasHere.side === side)) {
+        const lamp = createStreetLamp(side);
+        lamp.position.set(cx + side * (ROAD_HALF_WIDTH + 1.15), cy, zMidSeg);
+        lamp.rotation.y = yawSeg;
+        group.add(lamp);
 
-      if (segIndex % 4 === 0) {
-        const light = new THREE.PointLight(0xffb866, 2.4, 24, 1.4);
-        light.position.set(cx + side * (ROAD_HALF_WIDTH - 0.5), cy + 7.1, zMidSeg);
-        group.add(light);
-        streetLights.push(light);
+        if (segIndex % 4 === 0) {
+          const light = new THREE.PointLight(0xffb866, 2.4, 24, 1.4);
+          light.position.set(cx + side * (ROAD_HALF_WIDTH - 0.5), cy + 7.1, zMidSeg);
+          group.add(light);
+          streetLights.push(light);
+        }
       }
     }
 
     const treeCount = 6;
     for (let t = 0; t < treeCount; t++) {
       const side = t % 2 === 0 ? 1 : -1;
-      if (side === 1 && isNearGasSeg) continue;
-      if (hasHouses && ((mod9 === 6 && side === -1) || (mod9 !== 6 && side === 1))) continue;
+      if (isNearGasSide(side)) continue;
+      if (hasHouses && houseSide === side) continue;
 
       const tz = zStart + (t / treeCount) * SEGMENT_LEN;
       const tx = getRoadCenterX(tz) + side * (ROAD_HALF_WIDTH + 11.5 + ((Math.abs(t * 7 + segIndex * 3)) % 24));
@@ -1122,28 +1186,29 @@
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * areaX;
       pos[i * 3 + 1] = Math.random() * 11;
-      pos[i * 3 + 2] = -Math.random() * areaZ + 4;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * areaZ;
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      color: 0xfff5e6,
+      color: 0xffffff,
       map: snowflakeTex,
       size,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.88,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     });
     return new THREE.Points(geo, mat);
   }
 
-  const snowNear = createSnowLayer(650, 0.085, 22, 32);
-  const snowFar = createSnowLayer(900, 0.13, 52, 62);
+  const snowNear = createSnowLayer(750, 0.11, 24, 34);
+  const snowFar = createSnowLayer(950, 0.16, 54, 64);
   scene.add(snowNear);
   scene.add(snowFar);
 
-  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (РАЗВЁРНУТ МОРДОЙ ВПЕРЁД -Z) ---
+  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 ---
   const carGroup = new THREE.Group();
+  carGroup.add(carFillLight);
   carGroup.add(cabinLight);
   carGroup.add(headlightLeft);
   carGroup.add(headlightLeft.target);
@@ -1154,15 +1219,17 @@
 
   const wheelSpinGroup = new THREE.Group();
   let rpmArrowNode = null;
+  const rollingWheelNodes = [];
+  const frontSteerNodes = [];
+  const builtInWheels = [];
 
   function createBuiltInE63() {
     const car = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.30, metalness: 0.78, side: THREE.DoubleSide });
-    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x222936, roughness: 0.38, metalness: 0.45, side: THREE.DoubleSide });
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x181c26, roughness: 0.72, side: THREE.DoubleSide });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1524, roughness: 0.12, metalness: 0.85, transparent: true, opacity: 0.28, side: THREE.DoubleSide });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e2533, roughness: 0.30, metalness: 0.65, side: THREE.DoubleSide });
+    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x2b3342, roughness: 0.38, metalness: 0.45, side: THREE.DoubleSide });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1c212b, roughness: 0.72, side: THREE.DoubleSide });
     const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.9 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x121418, roughness: 0.88 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x161920, roughness: 0.88 });
 
     const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.56, 4.92), bodyMat);
     lowerBody.position.set(0, 0.54, 0);
@@ -1173,18 +1240,9 @@
     hood.rotation.x = 0.05;
     car.add(hood);
 
-    const powerDome = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.07, 1.25), carbonMat);
-    powerDome.position.set(0, 0.90, -1.48);
-    powerDome.rotation.x = 0.05;
-    car.add(powerDome);
-
     const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.14, 1.05), bodyMat);
     trunk.position.set(0, 0.86, 1.88);
     car.add(trunk);
-
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.06, 0.22), carbonMat);
-    spoiler.position.set(0, 0.96, 2.34);
-    car.add(spoiler);
 
     const roof = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.07, 1.75), bodyMat);
     roof.position.set(0, 1.46, 0.18);
@@ -1206,20 +1264,22 @@
     wheelSpinGroup.userData.targetNode = steerPivot;
 
     const wheelCoords = [
-      [-0.88, 0.36, -1.52],
-      [0.88, 0.36, -1.52],
-      [-0.88, 0.36, 1.52],
-      [0.88, 0.36, 1.52]
+      [-0.88, 0.36, -1.52, true],
+      [0.88, 0.36, -1.52, true],
+      [-0.88, 0.36, 1.52, false],
+      [0.88, 0.36, 1.52, false]
     ];
-    wheelCoords.forEach(([wx, wy, wz]) => {
+    wheelCoords.forEach(([wx, wy, wz, isFront]) => {
+      const steerHolder = new THREE.Group();
+      steerHolder.position.set(wx, wy, wz);
       const wheel = new THREE.Group();
       const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 20), tireMat);
       tire.rotation.z = Math.PI / 2;
-      const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.29, 16), rimMat);
-      disk.rotation.z = Math.PI / 2;
+      const disk = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.50, 0.08), rimMat);
       wheel.add(tire, disk);
-      wheel.position.set(wx, wy, wz);
-      car.add(wheel);
+      steerHolder.add(wheel);
+      car.add(steerHolder);
+      builtInWheels.push({ steerHolder, wheel, isFront });
     });
 
     return car;
@@ -1244,8 +1304,33 @@
     scaledBox.getCenter(center);
     model.position.set(-center.x, -scaledBox.min.y, -center.z);
 
+    rollingWheelNodes.length = 0;
+    frontSteerNodes.length = 0;
+
     let meshCount = 0;
     model.traverse((child) => {
+      const lowerName = (child.name || '').toLowerCase();
+
+      if (lowerName.startsWith('susp_lf') || lowerName.startsWith('susp_rf')) {
+        frontSteerNodes.push(child);
+      }
+
+      if (
+        lowerName.startsWith('wheel_lf') ||
+        lowerName.startsWith('wheel_lr') ||
+        lowerName.startsWith('wheel_rf') ||
+        lowerName.startsWith('wheel_rr')
+      ) {
+        rollingWheelNodes.push(child);
+      }
+
+      if (lowerName === 'wheelspingroup' || lowerName.includes('steering')) {
+        wheelSpinGroup.userData.targetNode = child;
+      }
+      if (lowerName.includes('arrow_rpm') || lowerName.includes('tach')) {
+        rpmArrowNode = child;
+      }
+
       if (child.isMesh) {
         meshCount++;
         child.frustumCulled = false;
@@ -1254,28 +1339,32 @@
         mats.forEach((m) => {
           if (!m) return;
           m.side = THREE.DoubleSide;
-          const nameLow = ((child.name || '') + ' ' + (m.name || '')).toLowerCase();
-          const isGlass = nameLow.includes('glass') || nameLow.includes('window') || nameLow.includes('windshield');
-          if (!isGlass) {
-            m.transparent = false;
-            m.opacity = 1.0;
-            m.depthWrite = true;
+          const mName = ((child.name || '') + ' ' + (m.name || '')).toLowerCase();
+          const isGlass =
+            mName.includes('glass') ||
+            mName.includes('gls_') ||
+            mName.includes('window') ||
+            mName.includes('windshield') ||
+            mName.includes('watchglass');
+
+          if (isGlass) {
+            m.transparent = true;
+            m.opacity = 0.22;
+            m.depthWrite = false;
+            if (m.color) m.color.setHex(0xdbeafe);
+          } else {
+            if (m.metalness !== undefined && m.metalness > 0.65) {
+              m.metalness = 0.45;
+              m.roughness = Math.max(0.24, m.roughness || 0.3);
+            }
           }
           m.needsUpdate = true;
         });
-      }
-      const lowerName = (child.name || '').toLowerCase();
-      if (lowerName === 'wheelspingroup' || lowerName.includes('steering')) {
-        wheelSpinGroup.userData.targetNode = child;
-      }
-      if (lowerName.includes('arrow_rpm') || lowerName.includes('tach')) {
-        rpmArrowNode = child;
       }
     });
 
     if (meshCount > 0) {
       builtInCar.visible = false;
-      // Разворачиваем GLB на 180°, чтобы капот смотрел строго вперёд по -Z
       const modelPivot = new THREE.Group();
       modelPivot.rotation.y = Math.PI;
       modelPivot.add(model);
@@ -1305,7 +1394,7 @@
     tryLoadModel(0);
   }
 
-  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO (СОЧНЫЙ БАС БЕЗ ПИСКА) ---
+  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO ---
   let audioCtx = null;
   let masterEngineGain = null;
   let exhaustFilter = null;
@@ -1369,7 +1458,6 @@
           v8SubEnv = 1.0;
         }
 
-        // На холостых — медленный спад (сочное бульканье), на оборотах — плотный импульс
         const decayRate = 13.5 + rpmNorm * 11.0;
         v8PulseEnv *= Math.exp(-decayRate / sr);
         v8SubEnv *= Math.exp(-(decayRate * 0.55) / sr);
@@ -1378,7 +1466,6 @@
         v8RumbleNoise = v8RumbleNoise * 0.84 + white * 0.16;
         v8LowNoise = v8LowNoise * 0.94 + v8RumbleNoise * 0.06;
 
-        // Октавный суб-бас даёт жирный низкий рык V8 при разгоне вместо тонкого гула
         const deepOctave = Math.sin(v8SubPhase * Math.PI * 2) * (0.55 + load * 0.45) * (0.5 + v8SubEnv * 0.5);
         const primaryPulse = Math.sin(v8Phase * Math.PI * 2) * (0.42 + v8PulseEnv * 0.58) * 0.85;
         const chestPunch = Math.sin(v8Phase * Math.PI * 4) * load * 0.34 * (1 - rpmNorm * 0.35);
@@ -1414,7 +1501,6 @@
     shaper.connect(masterEngineGain);
     masterEngineGain.connect(audioCtx.destination);
 
-    // Свист двух турбин Bi-Turbo под газом
     const noiseLen = audioCtx.sampleRate * 2;
     const noiseBuf = audioCtx.createBuffer(1, noiseLen, audioCtx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1437,7 +1523,6 @@
     turboGain.connect(audioCtx.destination);
     turboSrc.start();
 
-    // Шум шин по льду и снегу
     const tireSrc = audioCtx.createBufferSource();
     tireSrc.buffer = noiseBuf;
     tireSrc.loop = true;
@@ -1528,7 +1613,6 @@
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
-    // Держим срез фильтра низким и баритоновым (максимум ~940 Гц), чтобы не было писка на верхах
     const filterFreq = 260 + rpmNorm * 440 + load * 240;
     exhaustFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
     mufflerResonance.frequency.setTargetAtTime(125 + rpmNorm * 135, audioCtx.currentTime, 0.05);
@@ -1536,7 +1620,6 @@
     const engineVol = 0.50 + load * 0.32 + rpmNorm * 0.22;
     masterEngineGain.gain.setTargetAtTime(engineVol, audioCtx.currentTime, 0.04);
 
-    // Турбина подключается только под газом при раскрутке
     const boostAmount = load * Math.max(0, rpmNorm - 0.18);
     turboFilter.frequency.setTargetAtTime(1900 + rpmNorm * 2100, audioCtx.currentTime, 0.06);
     turboGain.gain.setTargetAtTime(boostAmount * 0.055, audioCtx.currentTime, 0.06);
@@ -1742,9 +1825,10 @@
       scene.background = skyNightTex;
       scene.fog.color = fogColorNight.clone();
       scene.fog.density = 0.0064;
-      hemiLight.intensity = 0.62;
-      dirLight.intensity = 0.48;
-      cabinLight.intensity = 0.72;
+      hemiLight.intensity = 0.95;
+      dirLight.intensity = 0.85;
+      carFillLight.intensity = 1.35;
+      cabinLight.intensity = 0.85;
       headlightLeft.intensity = 13.5;
       headlightRight.intensity = 13.5;
       fogGlowLight.intensity = 2.8;
@@ -1752,8 +1836,9 @@
       scene.background = skyDayTex;
       scene.fog.color = fogColorDay.clone();
       scene.fog.density = 0.0046;
-      hemiLight.intensity = 1.25;
-      dirLight.intensity = 1.35;
+      hemiLight.intensity = 1.45;
+      dirLight.intensity = 1.55;
+      carFillLight.intensity = 0.55;
       cabinLight.intensity = 0.65;
       headlightLeft.intensity = 0;
       headlightRight.intensity = 0;
@@ -1766,10 +1851,16 @@
     applyAtmosphere();
   });
 
-  document.getElementById('btnWeather').addEventListener('click', () => {
-    state.snowHeavy = !state.snowHeavy;
-    applyGraphicsPreset(state.gfx);
-  });
+  const btnWeatherEl = document.getElementById('btnWeather');
+  if (btnWeatherEl) {
+    btnWeatherEl.classList.toggle('active-toggle', state.snowHeavy);
+    btnWeatherEl.addEventListener('click', () => {
+      state.snowHeavy = !state.snowHeavy;
+      btnWeatherEl.classList.toggle('active-toggle', state.snowHeavy);
+      applyGraphicsPreset(state.gfx);
+      showToast(state.snowHeavy ? 'Снегопад: включён' : 'Снегопад: выключен');
+    });
+  }
 
   const menuModal = document.getElementById('menuModal');
   const btnRestart = document.getElementById('btnRestart');
@@ -1798,6 +1889,7 @@
     state.yawRate = 0;
     state.steer = 0;
     state.steerVisual = 0;
+    state.wheelSpinAngle = 0;
     state.driftAngle = 0;
     state.lookYaw = 0;
     state.lookPitch = 0;
@@ -1863,7 +1955,7 @@
     state.soundEnabled = val === 'on';
   });
 
-  // --- ФИЗИКА ЗИМНЕГО РАЛЛИЙНОГО ДРИФТА (-34°) И КАМЕРА 1-Е / 3-Е ЛИЦО ---
+  // --- РЕАЛЬНАЯ ЗИМНЯЯ ФИЗИКА ЗАНОСА (-34°, ЛЁД / НАКАТ / СУГРОБ) ---
   const camLocalOffset = new THREE.Vector3();
   const camWorldPos = new THREE.Vector3();
   const camTargetPos = new THREE.Vector3();
@@ -1880,7 +1972,9 @@
     }
 
     const targetSteer = (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
-    state.steer += (targetSteer - state.steer) * Math.min(1, dt * 9.5);
+    const isCounterSteering = Math.sign(targetSteer) !== 0 && Math.sign(targetSteer) === Math.sign(state.driftAngle);
+    const steerRate = isCounterSteering ? 11.5 : 8.5;
+    state.steer += (targetSteer - state.steer) * Math.min(1, dt * steerRate);
     state.steerVisual += (targetSteer - state.steerVisual) * Math.min(1, dt * 14);
 
     if (!state.isLooking) {
@@ -1921,10 +2015,11 @@
       state.rpm += (revRpm - state.rpm) * Math.min(1, dt * 10);
     } else {
       const ratio = gearRatios[state.gear] || 1.0;
+      const wheelSlipSpin = (state.throttle * (Math.abs(state.steer) * 650 + Math.abs(lateralSpeed) * 140));
       const wheelRpm = Math.max(0, forwardSpeed) * 58 * ratio;
       const targetRpm = Math.max(
-        900 + state.throttle * 1200,
-        Math.min(7200, wheelRpm + state.throttle * (350 + Math.abs(lateralSpeed) * 90))
+        900 + state.throttle * 1250,
+        Math.min(7200, wheelRpm + wheelSlipSpin)
       );
       state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 11);
 
@@ -1938,38 +2033,64 @@
       }
 
       const torqueFactor = 0.55 + 0.45 * Math.sin(Math.min(1, state.rpm / 6800) * Math.PI * 0.85);
-      const accel = state.throttle * (22.5 / Math.pow(state.gear, 0.42)) * torqueFactor;
+      const slipLoss = 1 - Math.min(0.32, Math.abs(state.driftAngle) * 0.35);
+      const accel = state.throttle * (22.5 / Math.pow(state.gear, 0.42)) * torqueFactor * slipLoss;
       forwardSpeed += accel * dt;
 
       if (state.brake > 0 && forwardSpeed > 0.2) {
-        forwardSpeed -= 28.0 * dt;
+        forwardSpeed -= 25.0 * dt;
         if (forwardSpeed < 0) forwardSpeed = 0;
       }
       if (state.handbrake > 0) {
-        forwardSpeed *= Math.max(0, 1 - dt * 2.4);
+        forwardSpeed *= Math.max(0, 1 - dt * 1.45);
       }
     }
 
-    // Проверка съезда на снежную обочину
+    // Проверка съезда на снежную обочину или площадку АЗС
+    const curSeg = Math.floor(-state.z / SEGMENT_LEN);
+    const gasSeg = getGasStationAtSegment(curSeg) || getGasStationAtSegment(curSeg - 1) || getGasStationAtSegment(curSeg + 1);
     const roadCenter = getRoadCenterX(state.z);
-    const distFromCenter = Math.abs(state.x - roadCenter);
-    const offRoadAmount = Math.max(0, Math.min(1, (distFromCenter - (ROAD_HALF_WIDTH - 0.4)) / 3.2));
+    const signedOffset = state.x - roadCenter;
+    let effectiveHalfWidth = ROAD_HALF_WIDTH - 0.35;
+    if (gasSeg) {
+      if ((gasSeg.side === 1 && signedOffset > 0) || (gasSeg.side === -1 && signedOffset < 0)) {
+        effectiveHalfWidth = ROAD_HALF_WIDTH + 16.5;
+      }
+    }
+
+    const offRoadAmount = Math.max(0, Math.min(1, (Math.abs(signedOffset) - effectiveHalfWidth) / 2.8));
     state.snowDepth += (offRoadAmount - state.snowDepth) * Math.min(1, dt * 6);
 
-    const drag = 0.0022 * forwardSpeed * Math.abs(forwardSpeed) + (0.14 + state.snowDepth * 1.45) * forwardSpeed;
+    const drag = 0.0022 * forwardSpeed * Math.abs(forwardSpeed) + (0.14 + state.snowDepth * 1.65) * forwardSpeed;
     forwardSpeed -= drag * dt;
     if (forwardSpeed > 82.0) forwardSpeed = 82.0;
 
-    // Зимний дрифт на льду (-34°)
-    const grip = state.handbrake > 0 ? 1.35 : (3.35 - state.snowDepth * 0.85);
-    lateralSpeed *= Math.max(0, 1 - grip * dt);
-
-    const speedFactor = Math.min(1, Math.abs(forwardSpeed) / 7.5);
+    // --- ФИЗИКА СКОЛЬЖЕНИЯ И ЗАНОСА ПО ЛЬДУ ---
+    const absFwd = Math.abs(forwardSpeed);
+    const speedFactor = Math.min(1, absFwd / 7.0);
     const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
-    const driftBoost = state.handbrake > 0 ? 1.55 : (1.0 + state.throttle * 0.22);
-    const targetYawRate = state.steer * 1.85 * speedFactor * dirSign * driftBoost;
-    state.yawRate += (targetYawRate - state.yawRate) * Math.min(1, dt * 8.5);
+
+    const powerOversteer = state.throttle > 0.2 && absFwd > 6.5 ? (1.0 + state.throttle * 0.42) : 1.0;
+    const handbrakeKick = state.handbrake > 0 && absFwd > 4.0 ? 1.85 : 1.0;
+    const desiredYawRate = state.steer * 1.95 * speedFactor * dirSign * powerOversteer * handbrakeKick;
+
+    const yawInertia = state.handbrake > 0 ? 6.5 : 4.8;
+    state.yawRate += (desiredYawRate - state.yawRate) * Math.min(1, dt * yawInertia);
     state.heading += state.yawRate * dt;
+
+    const centrifugalPush = -state.yawRate * forwardSpeed * (0.46 + state.throttle * 0.24 + state.handbrake * 0.35);
+    lateralSpeed += centrifugalPush * dt;
+
+    let lateralGrip = 1.45;
+    if (state.handbrake > 0) {
+      lateralGrip = 0.38;
+    } else if (state.throttle > 0.3 && Math.abs(state.steer) > 0.15) {
+      lateralGrip = 0.85;
+    } else if (isCounterSteering) {
+      lateralGrip = 1.95;
+    }
+    lateralGrip = Math.max(0.35, lateralGrip - state.snowDepth * 0.35);
+    lateralSpeed *= Math.max(0, 1 - lateralGrip * dt);
 
     const newFwdX = -Math.sin(state.heading);
     const newFwdZ = -Math.cos(state.heading);
@@ -1984,8 +2105,8 @@
     state.y = getRoadHeightY(state.z);
     state.speed = forwardSpeed;
 
-    if (Math.abs(forwardSpeed) > 1.5) {
-      state.driftAngle = Math.atan2(lateralSpeed, Math.abs(forwardSpeed));
+    if (absFwd > 1.5) {
+      state.driftAngle = Math.atan2(lateralSpeed, absFwd);
     } else {
       state.driftAngle *= 0.85;
     }
@@ -1993,11 +2114,11 @@
     state.distance += Math.hypot(state.vx, state.vz) * dt;
     state.elapsedTime += dt;
 
-    // Позиционирование автомобиля на дороге с учётом подъёма/спуска и крена
+    // Позиционирование автомобиля на дороге + крен кузова в заносе
     const slopeY = getRoadSlopeY(state.z);
     const roadPitch = Math.atan(slopeY) * Math.cos(state.heading);
-    const bodyRoll = -state.yawRate * Math.min(1, Math.abs(forwardSpeed) / 25) * 0.045;
-    const squatPitch = (state.throttle * 0.014) - (state.brake * 0.022);
+    const bodyRoll = (-state.yawRate * Math.min(1, absFwd / 22) * 0.055) + (lateralSpeed * 0.0045);
+    const squatPitch = (state.throttle * 0.015) - (state.brake * 0.024);
 
     carGroup.position.set(state.x, state.y, state.z);
     carGroup.rotation.order = 'YXZ';
@@ -2012,17 +2133,33 @@
       rpmArrowNode.rotation.z = -((state.rpm - 800) / 6400) * 3.8;
     }
 
-    // Обновление камеры: 1-е лицо (салон) или 3-е лицо (сзади авто)
+    const wheelRadius = 0.36;
+    const wheelThrottleSpin = (state.throttle > 0 && absFwd < 12) ? state.throttle * 14 * dt : 0;
+    state.wheelSpinAngle += (forwardSpeed / wheelRadius) * dt + wheelThrottleSpin;
+    const steerWheelAngle = state.steerVisual * 0.42;
+
+    frontSteerNodes.forEach((node) => {
+      node.rotation.y = steerWheelAngle;
+    });
+    rollingWheelNodes.forEach((node) => {
+      node.rotation.z = state.wheelSpinAngle;
+    });
+    builtInWheels.forEach((w) => {
+      if (w.isFront) w.steerHolder.rotation.y = steerWheelAngle;
+      w.wheel.rotation.x = -state.wheelSpinAngle;
+    });
+
     if (state.thirdPerson) {
       const distBack = 5.4;
       const heightUp = 2.05;
-      const totalYaw = state.heading + state.lookYaw;
+      const driftCamLag = state.driftAngle * 0.35;
+      const totalYaw = state.heading - driftCamLag + state.lookYaw;
       camWorldPos.set(
         state.x + Math.sin(totalYaw) * distBack,
         state.y + heightUp - Math.sin(state.lookPitch) * 1.8,
         state.z + Math.cos(totalYaw) * distBack
       );
-      camera.position.lerp(camWorldPos, Math.min(1, dt * 14));
+      camera.position.lerp(camWorldPos, Math.min(1, dt * 12));
       camTargetPos.set(
         state.x - Math.sin(totalYaw) * 4.0,
         state.y + 1.15 + Math.sin(state.lookPitch) * 2.5,
@@ -2052,7 +2189,7 @@
       const pos = points.geometry.attributes.position.array;
       for (let i = 0; i < pos.length; i += 3) {
         pos[i + 1] -= fallSpeed * dt;
-        pos[i] += Math.sin(state.elapsedTime * 1.4 + i) * 0.6 * dt;
+        pos[i] += Math.sin(state.elapsedTime * 1.4 + i) * 0.7 * dt;
         if (pos[i + 1] < -0.5) {
           pos[i + 1] = 10.5;
           pos[i] = state.x + (Math.random() - 0.5) * areaX;
@@ -2067,8 +2204,8 @@
       }
       points.geometry.attributes.position.needsUpdate = true;
     };
-    updateLayer(snowNear, 22, 32, 3.2);
-    updateLayer(snowFar, 52, 62, 2.4);
+    updateLayer(snowNear, 24, 34, 3.3);
+    updateLayer(snowFar, 54, 64, 2.5);
   }
 
   // --- ОБНОВЛЕНИЕ HUD И ГЛАВНЫЙ ЦИКЛ ---
@@ -2087,7 +2224,10 @@
     const kmh = Math.round(Math.abs(state.speed) * 3.6);
     if (speedValEl) speedValEl.textContent = kmh;
     if (gearValEl) gearValEl.textContent = state.gear;
-    if (distValEl) distValEl.textContent = `${(state.distance / 1000).toFixed(2)} км`;
+    if (distValEl) {
+      const kmStr = (state.distance / 1000).toFixed(2);
+      distValEl.textContent = distValEl.dataset.hasUnit ? kmStr : `${kmStr} км`;
+    }
 
     if (timeValEl) {
       const mins = Math.floor(state.elapsedTime / 60);
@@ -2096,15 +2236,29 @@
     }
 
     if (gasHintEl && gasSubHintEl) {
-      const curSeg = Math.floor(-state.z / SEGMENT_LEN);
-      const nextGasSeg = (Math.floor(Math.max(0, curSeg) / 14) + 1) * 14;
-      const distToGas = Math.round((nextGasSeg - curSeg) * SEGMENT_LEN);
-      if (distToGas <= 180 && distToGas >= -20) {
-        gasHintEl.textContent = `АЗС Роснефть: ${Math.max(0, distToGas)} м`;
-        gasSubHintEl.textContent = 'Съезд справа';
+      if (state.snowDepth > 0.25) {
+        gasHintEl.style.color = '#fbbf24';
+        gasHintEl.textContent = '⚠️ СУГРОБ';
+        gasSubHintEl.textContent = 'Вернитесь на дорогу';
       } else {
-        gasHintEl.textContent = `АЗС Роснефть: ${distToGas} м`;
-        gasSubHintEl.textContent = 'Трасса -34° • Гололёд';
+        gasHintEl.style.color = '';
+        const curSeg = Math.floor(-state.z / SEGMENT_LEN);
+        const nextGas = getNextGasStation(curSeg);
+        if (nextGas) {
+          const gasZ = -(nextGas.segIndex + 0.5) * SEGMENT_LEN;
+          const distToGas = Math.round(state.z - gasZ);
+          const sideText = nextGas.side === 1 ? 'справа' : 'слева';
+          if (Math.abs(distToGas) <= 45) {
+            gasHintEl.textContent = 'АЗС Роснефть';
+            gasSubHintEl.textContent = `Съезд ${sideText}`;
+          } else if (distToGas > 0) {
+            gasHintEl.textContent = `АЗС Роснефть: ${distToGas} м`;
+            gasSubHintEl.textContent = `Съезд ${sideText}`;
+          } else {
+            gasHintEl.textContent = 'Трасса -34°';
+            gasSubHintEl.textContent = 'Гололёд • Дрифт';
+          }
+        }
       }
     }
 
@@ -2134,11 +2288,11 @@
 
     if (!state.paused) {
       updatePhysics(dt);
-      updateSnowParticles(dt);
       updateHUD(dt);
     } else {
       updatePhysics(0);
     }
+    updateSnowParticles(dt);
     updateAudio();
     renderer.render(scene, camera);
   }
