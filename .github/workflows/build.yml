@@ -1,4 +1,4 @@
-name: Build iOS IPA
+name: Build iOS IPA (-34° RALLY)
 
 on:
   push:
@@ -9,135 +9,149 @@ permissions:
   contents: write
 
 jobs:
-  build-ios:
-    runs-on: macos-15
-    timeout-minutes: 25
+  build-ipa:
+    runs-on: macos-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare offline Three.js, GLTFLoader & 3D Models
+      - name: Select latest Xcode
         run: |
-          mkdir -p www
-          npm install three@0.128.0 --no-save
-          cp node_modules/three/build/three.min.js www/three.min.js
-          cp node_modules/three/examples/js/loaders/GLTFLoader.js www/GLTFLoader.js
+          sudo xcode-select -s $(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          xcodebuild -version
 
-          # Находим модель Mercedes E63 и переименовываем в www/e63.glb
-          E63_FILE=$(find . -maxdepth 2 -iname "*mercedes*" -o -iname "*e63*.glb" | head -n 1)
-          if [ -n "$E63_FILE" ] && [ "$E63_FILE" != "./www/e63.glb" ]; then
-            mv -f "$E63_FILE" www/e63.glb
+      - name: Sync web assets if Capacitor/Cordova exists
+        run: |
+          if [ -f "package.json" ]; then
+            npm ci || npm install
+            if npx cap --version >/dev/null 2>&1; then
+              npx cap sync ios || true
+            fi
           fi
 
-          # Удаляем старые ненужные zip-архивы, чтобы сборка не падала
-          rm -f www/*.zip *.zip *.ipa
-
-          echo "Содержимое www:"
-          ls -la www/
-
-      - name: Build Native Swift WebKit IPA
+      - name: Build unsigned .app bundle
         run: |
-          mkdir -p NativeIOS/Sources Payload/Minus34.app
+          set -e
+          WORKSPACE=$(find . -maxdepth 3 -name "*.xcworkspace" ! -path "*/*.xcodeproj/*" | head -n 1)
+          PROJECT=$(find . -maxdepth 3 -name "*.xcodeproj" | head -n 1)
 
-          cat << 'EOF' > NativeIOS/Sources/AppDelegate.swift
-          import UIKit
-          import WebKit
+          if [ -n "$WORKSPACE" ]; then
+            echo "Building workspace: $WORKSPACE"
+            SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" | awk '/Schemes:/,0' | tail -n +2 | sed 's/^[[:space:]]*//' | grep -v '^$' | head -n 1)
+            xcodebuild \
+              -workspace "$WORKSPACE" \
+              -scheme "$SCHEME" \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY=""
+          elif [ -n "$PROJECT" ]; then
+            echo "Building project: $PROJECT"
+            SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/,0' | tail -n +2 | sed 's/^[[:space:]]*//' | grep -v '^$' | head -n 1)
+            xcodebuild \
+              -project "$PROJECT" \
+              -scheme "$SCHEME" \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY=""
+          else
+            echo "ERROR: No .xcodeproj or .xcworkspace found!"
+            exit 1
+          fi
 
-          @main
-          class AppDelegate: UIResponder, UIApplicationDelegate {
-              var window: UIWindow?
+      - name: Verify Info.plist & Package IPA
+        run: |
+          set -e
+          APP_DIR=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_DIR" ]; then
+            echo "ERROR: .app bundle not found!"
+            exit 1
+          fi
 
-              func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-                  let win = UIWindow(frame: UIScreen.main.bounds)
-                  win.rootViewController = GameViewController()
-                  win.makeKeyAndVisible()
-                  self.window = win
-                  return true
-              }
+          APP_NAME=$(basename "$APP_DIR" .app)
+          EXEC_NAME=$(ls "$APP_DIR" | while read f; do [ -f "$APP_DIR/$f" ] && [ -x "$APP_DIR/$f" ] && echo "$f"; done | head -n 1)
+          [ -z "$EXEC_NAME" ] && EXEC_NAME="$APP_NAME"
 
-              func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-                  return .landscape
-              }
-          }
+          echo "App bundle: $APP_DIR | Executable: $EXEC_NAME"
 
-          class GameViewController: UIViewController {
-              var webView: WKWebView!
-
-              override var prefersStatusBarHidden: Bool { return true }
-              override var prefersHomeIndicatorAutoHidden: Bool { return true }
-              override var supportedInterfaceOrientations: UIInterfaceOrientationMask { return .landscape }
-
-              override func viewDidLoad() {
-                  super.viewDidLoad()
-                  view.backgroundColor = .black
-
-                  let config = WKWebViewConfiguration()
-                  config.allowsInlineMediaPlayback = true
-                  config.mediaTypesRequiringUserActionForPlayback = []
-                  config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-
-                  webView = WKWebView(frame: view.bounds, configuration: config)
-                  webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                  webView.scrollView.isScrollEnabled = false
-                  webView.scrollView.bounces = false
-                  webView.scrollView.contentInsetAdjustmentBehavior = .never
-                  webView.isOpaque = false
-                  webView.backgroundColor = .black
-                  view.addSubview(webView)
-
-                  if let wwwURL = Bundle.main.url(forResource: "www", withExtension: nil) {
-                      let indexURL = wwwURL.appendingPathComponent("index.html")
-                      webView.loadFileURL(indexURL, allowingReadAccessTo: wwwURL)
-                  }
-              }
-
-              override func viewDidLayoutSubviews() {
-                  super.viewDidLayoutSubviews()
-                  webView.frame = view.bounds
-              }
-          }
+          # Если Info.plist отсутствует или повреждён — ищем в исходниках или генерируем валидный
+          if [ ! -f "$APP_DIR/Info.plist" ]; then
+            echo "Info.plist not found inside .app, searching or generating..."
+            FOUND_PLIST=$(find . -maxdepth 4 -name "Info.plist" ! -path "./build/*" | head -n 1)
+            if [ -n "$FOUND_PLIST" ]; then
+              cp "$FOUND_PLIST" "$APP_DIR/Info.plist"
+            else
+              cat > "$APP_DIR/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDevelopmentRegion</key>
+            <string>ru</string>
+            <key>CFBundleDisplayName</key>
+            <string>-34° RALLY</string>
+            <key>CFBundleExecutable</key>
+            <string>${EXEC_NAME}</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.rally.minus34</string>
+            <key>CFBundleInfoDictionaryVersion</key>
+            <string>6.0</string>
+            <key>CFBundleName</key>
+            <string>${APP_NAME}</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.25</string>
+            <key>CFBundleVersion</key>
+            <string>25</string>
+            <key>LSRequiresIPhoneOS</key>
+            <true/>
+            <key>MinimumOSVersion</key>
+            <string>14.0</string>
+            <key>UIRequiredDeviceCapabilities</key>
+            <array>
+              <string>arm64</string>
+            </array>
+            <key>UISupportedInterfaceOrientations</key>
+            <array>
+              <string>UIInterfaceOrientationLandscapeLeft</string>
+              <string>UIInterfaceOrientationLandscapeRight</string>
+            </array>
+            <key>UIRequiresFullScreen</key>
+            <true/>
+            <key>UIStatusBarHidden</key>
+            <true/>
+          </dict>
+          </plist>
           EOF
+            fi
+          fi
 
-          PLIST="Payload/Minus34.app/Info.plist"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string Minus34" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.rally.minus34" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleName string -34 Rally" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string -34 Rally" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundlePackageType string APPL" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.0" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 1" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :LSRequiresIPhoneOS bool true" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string 15.0" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UILaunchScreen dict" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UILaunchScreen:UIColorName string systemBackgroundColor" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeLeft" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeRight" "$PLIST"
+          # Принудительно конвертируем Info.plist в валидный формат и проверяем ключи
+          plutil -convert xml1 "$APP_DIR/Info.plist"
+          plutil -replace CFBundleExecutable -string "$EXEC_NAME" "$APP_DIR/Info.plist"
+          plutil -lint "$APP_DIR/Info.plist"
 
-          cp -r www Payload/Minus34.app/www
-          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-          swiftc NativeIOS/Sources/AppDelegate.swift \
-            -parse-as-library \
-            -sdk "$SDK_PATH" \
-            -target arm64-apple-ios15.0 \
-            -O \
-            -framework UIKit \
-            -framework WebKit \
-            -o Payload/Minus34.app/Minus34
+          # Упаковка строго в корень архива: Payload/<AppName>.app/Info.plist
+          rm -rf ipa_stage minus34-ios.ipa
+          mkdir -p ipa_stage/Payload
+          cp -R "$APP_DIR" ipa_stage/Payload/
+          (cd ipa_stage && zip -qry ../minus34-ios.ipa Payload)
 
-          chmod +x Payload/Minus34.app/Minus34
-          codesign --force --sign - Payload/Minus34.app
-          zip -qry minus34-ios.ipa Payload
+          # Финальная проверка содержимого .ipa
+          unzip -l minus34-ios.ipa | grep "Info.plist"
 
-      - name: Publish direct IPA to GitHub Releases
+      - name: Upload IPA to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: -34 Rally iOS (Latest IPA)
+          tag_name: v25-${{ github.run_number }}
+          name: "-34° RALLY v25 (Build #${{ github.run_number }})"
           files: minus34-ios.ipa
-          make_latest: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          draft: false
+          prerelease: false
