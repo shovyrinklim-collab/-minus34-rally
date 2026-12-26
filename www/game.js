@@ -1,13 +1,13 @@
 /* ==========================================================================
-   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v23 — 60 FPS + БЕЗ ТРЕСКА ЗВУКА)
-   Идеальная центровка колёс, нативный WebAudio V8 (без ScriptProcessor),
-   настройка дальности прорисовки (100–1000 м) и оптимизация под 60 FPS.
+   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v24 — СЛЕДЫ НА СНЕГУ + 60 FPS)
+   Реальные колеи от 4 колёс на снегу, ровный выворот и вращение колёс,
+   физика Car Parking Multiplayer, нативный звук V8 и прорисовка 100–1000 м.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v23';
+  const STORAGE_KEY = 'minus34_rally_settings_v24';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -113,7 +113,7 @@
     menuModalEl.webkitBackdropFilter = 'none';
   }
 
-  // --- THREE.JS РЕНДЕРЕР (ОПТИМИЗИРОВАН ПОД METAL / IOS) ---
+  // --- THREE.JS РЕНДЕРЕР ---
   const canvas = document.getElementById('gameCanvas');
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -261,7 +261,7 @@
   const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.05, state.drawDist);
   camera.rotation.order = 'YXZ';
 
-  // --- ОСВЕЩЕНИЕ И ФАРЫ (МИНИМУМ ИСТОЧНИКОВ СВЕТА ДЛЯ ВЫСОКОГО FPS) ---
+  // --- ОСВЕЩЕНИЕ И ФАРЫ ---
   const hemiLight = new THREE.HemisphereLight(0x9fb8d6, 0x263245, 1.0);
   scene.add(hemiLight);
 
@@ -526,7 +526,6 @@
   const trackSegments = [];
 
   function getForwardSegmentsCount() {
-    // Динамически подстраиваем количество сегментов трассы под выбранную дальность прорисовки (100–1000 м)
     return Math.max(5, Math.min(30, Math.ceil(state.drawDist / SEGMENT_LEN) + 2));
   }
 
@@ -1020,6 +1019,118 @@
   scene.add(snowNear);
   scene.add(snowFar);
 
+  // --- РЕАЛИСТИЧНЫЕ КОЛЕИ ОТ 4 КОЛЁС НА СНЕГУ (1 DRAW CALL, 60 FPS) ---
+  const MAX_TRACK_QUADS = 560;
+  const trackPositions = new Float32Array(MAX_TRACK_QUADS * 6 * 3);
+  const trackGeo = new THREE.BufferGeometry();
+  trackGeo.setAttribute('position', new THREE.BufferAttribute(trackPositions, 3));
+
+  const trackMat = new THREE.MeshBasicMaterial({
+    color: 0x5c6d84,
+    transparent: true,
+    opacity: 0.65,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    side: THREE.DoubleSide
+  });
+
+  const snowTracksMesh = new THREE.Mesh(trackGeo, trackMat);
+  snowTracksMesh.frustumCulled = false;
+  scene.add(snowTracksMesh);
+
+  let trackQuadCursor = 0;
+  const wheelLocalOffsets = [
+    new THREE.Vector3(-0.84, 0, -1.48),
+    new THREE.Vector3(0.84, 0, -1.48),
+    new THREE.Vector3(-0.84, 0, 1.48),
+    new THREE.Vector3(0.84, 0, 1.48)
+  ];
+  const prevWheelWorld = [null, null, null, null];
+  const tmpWheelPos = new THREE.Vector3();
+
+  function isPointOnSnow(wx, wz) {
+    const segIdx = Math.floor(-wz / SEGMENT_LEN);
+    const gasSeg = getGasStationAtSegment(segIdx) || getGasStationAtSegment(segIdx - 1) || getGasStationAtSegment(segIdx + 1);
+    const roadCenter = getRoadCenterX(wz);
+    const offset = wx - roadCenter;
+    let halfW = ROAD_HALF_WIDTH - 0.12;
+    if (gasSeg) {
+      if ((gasSeg.side === 1 && offset > 0) || (gasSeg.side === -1 && offset < 0)) {
+        halfW = ROAD_HALF_WIDTH + 16.5;
+      }
+    }
+    return Math.abs(offset) > halfW;
+  }
+
+  function getSnowSurfaceY(wx, wz) {
+    const roadCenter = getRoadCenterX(wz);
+    const distFromCenter = Math.abs(wx - roadCenter);
+    const baseY = getRoadHeightY(wz);
+    if (distFromCenter >= ROAD_HALF_WIDTH + 0.15 && distFromCenter <= ROAD_HALF_WIDTH + 3.65) {
+      return baseY + 0.455;
+    }
+    return baseY - 0.185;
+  }
+
+  function addSnowTrackSegment(p0, p1, halfWidth) {
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.08 || len > 3.5) return;
+
+    const nx = (-dz / len) * halfWidth;
+    const nz = (dx / len) * halfWidth;
+
+    const y0 = getSnowSurfaceY(p0.x, p0.z);
+    const y1 = getSnowSurfaceY(p1.x, p1.z);
+
+    const base = trackQuadCursor * 18;
+    trackPositions[base]      = p0.x - nx; trackPositions[base + 1]  = y0; trackPositions[base + 2]  = p0.z - nz;
+    trackPositions[base + 3]  = p0.x + nx; trackPositions[base + 4]  = y0; trackPositions[base + 5]  = p0.z + nz;
+    trackPositions[base + 6]  = p1.x + nx; trackPositions[base + 7]  = y1; trackPositions[base + 8]  = p1.z + nz;
+
+    trackPositions[base + 9]  = p0.x - nx; trackPositions[base + 10] = y0; trackPositions[base + 11] = p0.z - nz;
+    trackPositions[base + 12] = p1.x + nx; trackPositions[base + 13] = y1; trackPositions[base + 14] = p1.z + nz;
+    trackPositions[base + 15] = p1.x - nx; trackPositions[base + 16] = y1; trackPositions[base + 17] = p1.z - nz;
+
+    trackQuadCursor = (trackQuadCursor + 1) % MAX_TRACK_QUADS;
+    trackGeo.attributes.position.needsUpdate = true;
+  }
+
+  function updateSnowTracks() {
+    const cosH = Math.cos(state.heading);
+    const sinH = Math.sin(state.heading);
+
+    for (let i = 0; i < 4; i++) {
+      const off = wheelLocalOffsets[i];
+      const wx = state.x + off.x * cosH + off.z * sinH;
+      const wz = state.z - off.x * sinH + off.z * cosH;
+
+      if (isPointOnSnow(wx, wz)) {
+        tmpWheelPos.set(wx, 0, wz);
+        if (prevWheelWorld[i]) {
+          const dist = Math.hypot(wx - prevWheelWorld[i].x, wz - prevWheelWorld[i].z);
+          if (dist >= 0.25) {
+            const trackHalfW = 0.16 + Math.min(0.15, Math.abs(state.driftAngle) * 0.24);
+            addSnowTrackSegment(prevWheelWorld[i], tmpWheelPos, trackHalfW);
+            prevWheelWorld[i].copy(tmpWheelPos);
+          }
+        } else {
+          prevWheelWorld[i] = tmpWheelPos.clone();
+        }
+      } else {
+        prevWheelWorld[i] = null;
+      }
+    }
+  }
+
+  function clearSnowTracks() {
+    trackPositions.fill(0);
+    trackQuadCursor = 0;
+    for (let i = 0; i < 4; i++) prevWheelWorld[i] = null;
+    trackGeo.attributes.position.needsUpdate = true;
+  }
   // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 ---
   const carGroup = new THREE.Group();
   carGroup.add(carFillLight);
@@ -1185,29 +1296,22 @@
 
       carGroup.updateMatrixWorld(true);
 
-      // Центруем каждое колесо в локальных координатах его родителя, чтобы оно крутилось строго вокруг своей ступицы
       rawWheels.forEach(({ node, isFront }) => {
-        const parent = node.parent;
-        if (!parent) return;
-
         const wBox = new THREE.Box3().setFromObject(node);
         const wCenterWorld = new THREE.Vector3();
         wBox.getCenter(wCenterWorld);
-        const wCenterLocal = parent.worldToLocal(wCenterWorld.clone());
+        const wCenterCar = carGroup.worldToLocal(wCenterWorld.clone());
 
         const steerPivot = new THREE.Group();
-        steerPivot.position.copy(wCenterLocal);
+        steerPivot.position.copy(wCenterCar);
         steerPivot.rotation.order = 'YXZ';
 
         const spinPivot = new THREE.Group();
         spinPivot.rotation.order = 'YXZ';
 
-        parent.add(steerPivot);
+        carGroup.add(steerPivot);
         steerPivot.add(spinPivot);
-
-        parent.remove(node);
-        node.position.sub(wCenterLocal);
-        spinPivot.add(node);
+        spinPivot.attach(node);
 
         rollingWheelNodes.push(spinPivot);
         if (isFront) {
@@ -1239,7 +1343,7 @@
     tryLoadModel(0);
   }
 
-  // --- НАТИВНЫЙ ЗВУК MERCEDES-AMG V8 4.0 BI-TURBO (БЕЗ SCRIPTPROCESSOR — НОЛЬ ХРИПОВ И ТРЕСКА) ---
+  // --- НАТИВНЫЙ ЗВУК MERCEDES-AMG V8 4.0 BI-TURBO (БЕЗ SCRIPTPROCESSOR) ---
   let audioCtx = null;
   let masterEngineGain = null;
   let subOsc = null;
@@ -1262,7 +1366,6 @@
     masterEngineGain = audioCtx.createGain();
     masterEngineGain.gain.value = 0.0;
 
-    // 1. Суб-бас V8 (октава ниже основного тона)
     subOsc = audioCtx.createOscillator();
     subOsc.type = 'sine';
     subOsc.frequency.value = 32;
@@ -1270,7 +1373,6 @@
     const subGain = audioCtx.createGain();
     subGain.gain.value = 0.65;
 
-    // 2. Основной баритон выхлопа (пила через низкий фильтр)
     mainOsc = audioCtx.createOscillator();
     mainOsc.type = 'sawtooth';
     mainOsc.frequency.value = 64;
@@ -1278,7 +1380,6 @@
     const mainGain = audioCtx.createGain();
     mainGain.gain.value = 0.42;
 
-    // 3. Рык второго ряда цилиндров (лёгкая расстройка для эффекта Cross-Plane V8)
     growlOsc = audioCtx.createOscillator();
     growlOsc.type = 'triangle';
     growlOsc.frequency.value = 96;
@@ -1286,7 +1387,6 @@
     const growlGain = audioCtx.createGain();
     growlGain.gain.value = 0.35;
 
-    // 4. LFO-пульсация выхлопа (бульканье V8 на холостых и под нагрузкой)
     lfoOsc = audioCtx.createOscillator();
     lfoOsc.type = 'sine';
     lfoOsc.frequency.value = 16;
@@ -1323,7 +1423,6 @@
     growlOsc.start();
     lfoOsc.start();
 
-    // 5. Аппаратный буфер белого шума для турбин и снега под шинами
     const noiseLen = audioCtx.sampleRate * 2;
     const noiseBuf = audioCtx.createBuffer(1, noiseLen, audioCtx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1419,7 +1518,6 @@
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
     const now = audioCtx.currentTime;
-    // Частота вспышек V8 (от 28 Гц на холостых до ~185 Гц на отсечке)
     const baseHz = 28 + rpmNorm * 145;
     subOsc.frequency.setTargetAtTime(baseHz * 0.5, now, 0.03);
     mainOsc.frequency.setTargetAtTime(baseHz, now, 0.03);
@@ -1515,7 +1613,6 @@
     camera.far = clamped;
     camera.updateProjectionMatrix();
 
-    // Подстраиваем плотность тумана под дальность прорисовки, чтобы горизонт таял естественно
     const fogDensity = Math.max(0.0022, Math.min(0.018, 2.55 / clamped));
     if (scene.fog) {
       scene.fog.density = state.isNight ? fogDensity : fogDensity * 0.78;
@@ -1527,7 +1624,6 @@
     if (slider) slider.value = clamped;
   }
 
-  // Автоматически добавляем ползунок «Дальность прорисовки (100–1000 м)» во вкладку графики/настроек
   function injectDrawDistanceControl() {
     if (document.getElementById('drawDistSlider')) return;
     const gfxGroup = document.getElementById('gfxGroup');
@@ -1757,6 +1853,7 @@
     state.distance = 0;
     state.elapsedTime = 0;
 
+    clearSnowTracks();
     initHighway();
 
     controls.left = false;
@@ -1980,12 +2077,14 @@
       node.rotation.y = steerWheelAngle;
     });
     rollingWheelNodes.forEach((node) => {
-      node.rotation.x = state.wheelSpinAngle;
+      node.rotation.x = -state.wheelSpinAngle;
     });
     builtInWheels.forEach((w) => {
       if (w.isFront) w.steerHolder.rotation.y = steerWheelAngle;
       w.wheel.rotation.x = -state.wheelSpinAngle;
     });
+
+    updateSnowTracks();
 
     if (state.thirdPerson) {
       const distBack = 5.3;
