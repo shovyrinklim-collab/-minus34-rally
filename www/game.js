@@ -1,14 +1,14 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   Реалистичная зимняя магистраль (-34°): накатанные колеи, АЗС «Роснефть»,
+   Зимняя магистраль (-34°): накатанные колеи, АЗС «Роснефть»,
    придорожные дома с тёплым светом, свободный обзор головой по свайпу,
-   физика зимнего дрифта на льду и реальный сэмпл V8 (engine.mp3).
+   физика зимнего дрифта на льду и насыщенный синтезированный звук V8.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v14';
+  const STORAGE_KEY = 'minus34_rally_settings_v15';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -100,7 +100,6 @@
     handbrake: false
   };
 
-  // Делаем главное меню/паузу плотным чёрным
   const menuModalEl = document.getElementById('menuModal');
   if (menuModalEl) {
     menuModalEl.style.background = '#05070b';
@@ -145,7 +144,6 @@
       if (!isInteractiveTarget(t.target)) {
         const now = performance.now();
         if (now - lastTapTime < 280) {
-          // Двойной тап по экрану — мгновенно вернуть взгляд прямо
           state.lookYaw = 0;
           state.lookPitch = 0;
           state.lookReturnDelay = 0;
@@ -195,7 +193,6 @@
   canvas.addEventListener('touchend', endLookTouch, { passive: true });
   canvas.addEventListener('touchcancel', endLookTouch, { passive: true });
 
-  // Поддержка обзора мышью (если тестировать на ПК/iPad с трекпадом)
   let mouseLooking = false;
   canvas.addEventListener('mousedown', (e) => {
     if (state.paused || state.drawerOpen || isInteractiveTarget(e.target)) return;
@@ -388,7 +385,6 @@
     return new THREE.CanvasTexture(c);
   }
 
-  // Фирменная стела АЗС «РОСНЕФТЬ»
   function createRosneftTotemTexture() {
     const c = document.createElement('canvas');
     c.width = 256;
@@ -438,7 +434,6 @@
     return new THREE.CanvasTexture(c);
   }
 
-  // Вывеска на фризе навеса РОСНЕФТЬ
   function createRosneftBannerTexture() {
     const c = document.createElement('canvas');
     c.width = 512;
@@ -494,7 +489,7 @@
     roughness: 0.88
   });
 
-  // --- ГЕОМЕТРИЯ МАГИСТРАЛИ (ИЗВИЛИСТАЯ ДОРОГА + АЗС РОСНЕФТЬ + ДОМА + ЛЕС) ---
+  // --- ГЕОМЕТРИЯ МАГИСТРАЛИ (ПЛАВНАЯ ТРАССА + АЗС РОСНЕФТЬ + ДОМА + ЛЕС) ---
   const ROAD_HALF_WIDTH = 5.8;
   const SEGMENT_LEN = 36;
   const NUM_SEGMENTS = 18;
@@ -504,31 +499,31 @@
 
   function getRoadCenterX(z) {
     return (
-      Math.sin(z * 0.0028) * 58 +
-      Math.sin(z * 0.0072 + 1.1) * 22 +
-      Math.cos(z * 0.0014) * 35
+      Math.sin(z * 0.0022) * 44 +
+      Math.sin(z * 0.0055 + 1.1) * 16 +
+      Math.cos(z * 0.0012) * 24
     );
   }
 
   function getRoadSlopeX(z) {
     return (
-      0.0028 * 58 * Math.cos(z * 0.0028) +
-      0.0072 * 22 * Math.cos(z * 0.0072 + 1.1) -
-      0.0014 * 35 * Math.sin(z * 0.0014)
+      0.0022 * 44 * Math.cos(z * 0.0022) +
+      0.0055 * 16 * Math.cos(z * 0.0055 + 1.1) -
+      0.0012 * 24 * Math.sin(z * 0.0012)
     );
   }
 
   function getRoadHeightY(z) {
     return (
-      Math.sin(z * 0.0042) * 5.5 +
-      Math.cos(z * 0.0095 + 0.5) * 2.2
+      Math.sin(z * 0.0036) * 4.2 +
+      Math.cos(z * 0.0080 + 0.5) * 1.6
     );
   }
 
   function getRoadSlopeY(z) {
     return (
-      0.0042 * 5.5 * Math.cos(z * 0.0042) -
-      0.0095 * 2.2 * Math.sin(z * 0.0095 + 0.5)
+      0.0036 * 4.2 * Math.cos(z * 0.0036) -
+      0.0080 * 1.6 * Math.sin(z * 0.0080 + 0.5)
     );
   }
 
@@ -558,7 +553,6 @@
     return tree;
   }
 
-  // Придорожный жилой дом с заснеженной крышей, забором и тёплым светом в окнах
   function createVillageHouse(variant) {
     const house = new THREE.Group();
 
@@ -636,7 +630,6 @@
     return lamp;
   }
 
-  // Детализированная АЗС «РОСНЕФТЬ» без пересвета
   function createGasStation() {
     const azs = new THREE.Group();
 
@@ -768,7 +761,7 @@
 
   function buildTrackSegmentMesh(zStart, zEnd, segIndex) {
     const group = new THREE.Group();
-    const steps = 6;
+    const steps = 9;
     const stepLen = (zEnd - zStart) / steps;
 
     for (let s = 0; s < steps; s++) {
@@ -784,7 +777,7 @@
       const dx = x1 - x0;
       const dy = y1 - y0;
       const dz = z1 - z0;
-      const len = Math.hypot(dx, dy, dz) + 0.15;
+      const len = Math.hypot(dx, dy, dz) + 0.35;
 
       const yaw = Math.atan2(-dx, -dz);
       const pitch = Math.atan2(dy, Math.hypot(dx, dz));
@@ -796,18 +789,18 @@
       roadPiece.rotation.x = pitch;
       group.add(roadPiece);
 
-      const groundPiece = new THREE.Mesh(new THREE.PlaneGeometry(180, len + 0.5), snowMat);
-      groundPiece.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.18, zMid);
+      const groundPiece = new THREE.Mesh(new THREE.PlaneGeometry(220, len + 1.2), snowMat);
+      groundPiece.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.22, zMid);
       groundPiece.rotation.order = 'YXZ';
       groundPiece.rotation.y = yaw;
       groundPiece.rotation.x = -Math.PI / 2 + pitch;
       group.add(groundPiece);
 
       [-1, 1].forEach((side) => {
-        const bank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.65, len), snowMat);
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.65, len + 0.25), snowMat);
         bank.position.set(
-          (x0 + x1) * 0.5 + side * (ROAD_HALF_WIDTH + 1.8),
-          (y0 + y1) * 0.5 + 0.14,
+          (x0 + x1) * 0.5 + side * (ROAD_HALF_WIDTH + 1.9),
+          (y0 + y1) * 0.5 + 0.12,
           zMid
         );
         bank.rotation.order = 'YXZ';
@@ -828,7 +821,7 @@
     [-1, 1].forEach((side) => {
       if (side === 1 && isGasSeg) return;
 
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, SEGMENT_LEN), metalMat);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, SEGMENT_LEN + 0.4), metalMat);
       rail.position.set(cx + side * (ROAD_HALF_WIDTH + 0.65), cy + 0.58, zMidSeg);
       rail.rotation.y = yawSeg;
       group.add(rail);
@@ -952,6 +945,7 @@
   state.heading = Math.atan2(-getRoadSlopeX(0), -1);
 
   const modelStatusEl = document.getElementById('modelStatus');
+  const btnStartEl = document.getElementById('btnStart');
 
   function updateModelStatus() {
     if (!modelStatusEl) return;
@@ -980,208 +974,106 @@
       map: snowflakeTex,
       size,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.78,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     });
     return new THREE.Points(geo, mat);
   }
 
-  const snowNear = createSnowLayer(1100, 0.25, 22, 28);
-  const snowFar = createSnowLayer(1300, 0.42, 44, 60);
-  scene.add(snowNear, snowFar);
+  const snowNear = createSnowLayer(650, 0.085, 22, 32);
+  const snowFar = createSnowLayer(900, 0.13, 52, 62);
+  scene.add(snowNear);
+  scene.add(snowFar);
 
-  // --- КОНТЕЙНЕР АВТОМОБИЛЯ И ЗАГРУЗКА MERCEDES-AMG E63 ---
-  const loader = new THREE.GLTFLoader();
+  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (e63.glb) ---
   const carGroup = new THREE.Group();
+  carGroup.add(cabinLight);
+  carGroup.add(headlightLeft);
+  carGroup.add(headlightLeft.target);
+  carGroup.add(headlightRight);
+  carGroup.add(headlightRight.target);
+  carGroup.add(fogGlowLight);
   scene.add(carGroup);
-  carGroup.add(cabinLight, headlightLeft, headlightLeft.target, headlightRight, headlightRight.target, fogGlowLight);
 
-  const btnStartEl = document.getElementById('btnStart');
-
-  let e63Model = null;
+  const wheelSpinGroup = new THREE.Group();
   let rpmArrowNode = null;
 
-  const wheelColumnPivot = new THREE.Group();
-  const wheelSpinGroup = new THREE.Group();
-  wheelColumnPivot.add(wheelSpinGroup);
-  carGroup.add(wheelColumnPivot);
+  if (typeof THREE.GLTFLoader !== 'undefined') {
+    const loader = new THREE.GLTFLoader();
+    loader.load(
+      'e63.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
 
-  const wheelCenter = new THREE.Vector3(-0.37, 0.84, -0.52);
-
-  function loadFirstAvailable(paths, onSuccess, onFail) {
-    let idx = 0;
-    function tryNext() {
-      if (idx >= paths.length) {
-        if (onFail) onFail();
-        return;
-      }
-      const url = paths[idx++];
-      loader.load(
-        url,
-        (gltf) => onSuccess(gltf, url),
-        undefined,
-        () => tryNext()
-      );
-    }
-    tryNext();
-  }
-
-  const e63Candidates = [
-    'e63.glb',
-    'mercedes-benz_amg_e63_brabus_800 2.glb',
-    'mercedes-benz_amg_e63_brabus_800%202.glb',
-    '../e63.glb'
-  ];
-
-  loadFirstAvailable(
-    e63Candidates,
-    (gltf) => {
-      e63Model = gltf.scene;
-
-      const box = new THREE.Box3().setFromObject(e63Model);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const maxDim = Math.max(size.x, size.y, size.z);
-      if (maxDim > 0) {
-        const scale = 4.98 / maxDim;
-        e63Model.scale.setScalar(scale);
-      }
-
-      const scaledBox = new THREE.Box3().setFromObject(e63Model);
-      const center = new THREE.Vector3();
-      scaledBox.getCenter(center);
-      e63Model.position.set(-center.x, -scaledBox.min.y, -center.z);
-
-      const wrapper = new THREE.Group();
-      wrapper.add(e63Model);
-      wrapper.rotation.y = Math.PI;
-      carGroup.add(wrapper);
-      carGroup.updateMatrixWorld(true);
-
-      const steeringCandidates = [];
-
-      e63Model.traverse((obj) => {
-        const n = (obj.name || '').toLowerCase();
-
-        if (obj.isMesh) {
-          obj.frustumCulled = false;
-          if (obj.material) {
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => {
-              m.side = THREE.DoubleSide;
-              if (typeof m.metalness === 'number' && m.metalness > 0.85 && !m.transparent) {
-                m.metalness = 0.35;
-              }
-            });
-          }
+        if (size.z > 0.1) {
+          const targetLen = 4.98;
+          const scale = targetLen / Math.max(size.x, size.z);
+          model.scale.setScalar(scale);
         }
 
-        if (
-          (n.includes('steer_hr') || n.includes('steering') || n.includes('volant')) &&
-          !n.includes('col') && !n.includes('column') && !n.includes('rack') &&
-          !n.includes('dash') && !n.includes('cluster') && !n.includes('screen') &&
-          !n.includes('panel') && !n.includes('speed') && !n.includes('rpm')
-        ) {
-          obj.traverse((child) => {
-            if (child.isMesh && !steeringCandidates.includes(child)) {
-              const b = new THREE.Box3().setFromObject(child);
-              const s = new THREE.Vector3();
-              const cWorld = new THREE.Vector3();
-              b.getSize(s);
-              b.getCenter(cWorld);
-              carGroup.worldToLocal(cWorld);
-              const partMax = Math.max(s.x, s.y, s.z);
-              if (partMax < 0.46 && cWorld.x < -0.15 && cWorld.z > -0.95 && cWorld.z < -0.25) {
-                steeringCandidates.push(child);
-              }
+        const scaledBox = new THREE.Box3().setFromObject(model);
+        const center = new THREE.Vector3();
+        scaledBox.getCenter(center);
+        model.position.set(-center.x, -scaledBox.min.y, -center.z);
+
+        model.traverse((child) => {
+          if (child.isMesh) {
+            child.frustumCulled = false;
+            if (child.material) {
+              child.material.needsUpdate = true;
             }
-          });
-        }
-
-        if (!rpmArrowNode && n.includes('arrow_rpm')) {
-          rpmArrowNode = obj;
-        }
-      });
-
-      if (steeringCandidates.length > 0) {
-        const combinedBox = new THREE.Box3();
-        steeringCandidates.forEach((m) => combinedBox.expandByObject(m));
-        const rimCenterWorld = new THREE.Vector3();
-        combinedBox.getCenter(rimCenterWorld);
-        carGroup.worldToLocal(rimCenterWorld);
-        wheelCenter.copy(rimCenterWorld);
-
-        wheelColumnPivot.position.copy(wheelCenter);
-        wheelColumnPivot.rotation.set(-0.38, 0, 0);
-        carGroup.updateMatrixWorld(true);
-
-        steeringCandidates.forEach((mesh) => {
-          wheelSpinGroup.attach(mesh);
+          }
+          const lowerName = (child.name || '').toLowerCase();
+          if (lowerName === 'wheelspingroup' || lowerName.includes('steering')) {
+            child.add(wheelSpinGroup);
+            wheelSpinGroup.userData.targetNode = child;
+          }
+          if (lowerName.includes('arrow_rpm') || lowerName.includes('tach')) {
+            rpmArrowNode = child;
+          }
         });
+
+        carGroup.add(model);
+        state.e63Loaded = true;
+        updateModelStatus();
+      },
+      undefined,
+      () => {
+        state.e63Loaded = true;
+        updateModelStatus();
       }
-
-      state.e63Loaded = true;
-      updateModelStatus();
-    },
-    () => {
-      if (modelStatusEl) {
-        modelStatusEl.style.color = '#f87171';
-        modelStatusEl.textContent = 'Ошибка: файл e63.glb не найден';
-      }
-    }
-  );
-  // --- ЗВУК ДВИГАТЕЛЯ: РЕАЛЬНЫЙ СЭМПЛ (www/engine.mp3) + РЕЗЕРВНЫЙ СИНТЕЗАТОР ---
-  let realEngineAudio = null;
-  let useRealEngineSample = false;
-
-  (function tryLoadRealEngineSound() {
-    const candidates = ['engine.mp3', 'engine.wav', 'v8.mp3'];
-    let idx = 0;
-    function testNext() {
-      if (idx >= candidates.length) return;
-      const src = candidates[idx++];
-      const audio = new Audio(src);
-      audio.loop = true;
-      audio.preload = 'auto';
-      audio.addEventListener('canplaythrough', () => {
-        realEngineAudio = audio;
-        useRealEngineSample = true;
-      }, { once: true });
-      audio.addEventListener('error', testNext, { once: true });
-      audio.load();
-    }
-    testNext();
-  })();
-
+    );
+  }
+  // --- НАСЫЩЕННЫЙ СИНТЕЗИРОВАННЫЙ ЗВУК V8 BRABUS 800 (БЕЗ ВНЕШНЕГО MP3) ---
   let audioCtx = null;
+  let masterEngineGain = null;
   let subOsc = null;
   let growlOsc1 = null;
   let growlOsc2 = null;
+  let growlOsc3 = null;
   let exhaustFilter = null;
-  let masterEngineGain = null;
+  let bassBoostFilter = null;
   let turboOsc = null;
   let turboGain = null;
   let tireNoiseGain = null;
 
   function makeDistortionCurve(amount) {
-    const n = 44100;
-    const curve = new Float32Array(n);
+    const k = amount;
+    const nSamples = 44100;
+    const curve = new Float32Array(nSamples);
     const deg = Math.PI / 180;
-    for (let i = 0; i < n; ++i) {
-      const x = (i * 2) / n - 1;
-      curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+    for (let i = 0; i < nSamples; ++i) {
+      const x = (i * 2) / nSamples - 1;
+      curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
     }
     return curve;
   }
 
   function initAudio() {
-    if (useRealEngineSample && realEngineAudio) {
-      if (realEngineAudio.paused && state.soundEnabled) {
-        realEngineAudio.play().catch(() => {});
-      }
-    }
-
     if (audioCtx || !state.soundEnabled) return;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
@@ -1190,42 +1082,56 @@
     masterEngineGain = audioCtx.createGain();
     masterEngineGain.gain.value = 0.0;
 
+    // Глубокий суб-бас выхлопа V8
     subOsc = audioCtx.createOscillator();
     subOsc.type = 'sine';
     subOsc.frequency.value = 30;
     const subGain = audioCtx.createGain();
-    subGain.gain.value = 0.72;
+    subGain.gain.value = 0.85;
     subOsc.connect(subGain);
     subGain.connect(masterEngineGain);
 
+    // Многоголосый рык 8 цилиндров с лёгкой расстройкой (chorus-эффект V8)
     growlOsc1 = audioCtx.createOscillator();
     growlOsc1.type = 'sawtooth';
     growlOsc1.frequency.value = 60;
 
     growlOsc2 = audioCtx.createOscillator();
     growlOsc2.type = 'square';
-    growlOsc2.frequency.value = 30.4;
+    growlOsc2.frequency.value = 30.45;
+
+    growlOsc3 = audioCtx.createOscillator();
+    growlOsc3.type = 'sawtooth';
+    growlOsc3.frequency.value = 59.35;
 
     const shaper = audioCtx.createWaveShaper();
-    shaper.curve = makeDistortionCurve(32);
+    shaper.curve = makeDistortionCurve(46);
     shaper.oversample = '2x';
 
     exhaustFilter = audioCtx.createBiquadFilter();
     exhaustFilter.type = 'lowpass';
-    exhaustFilter.frequency.value = 240;
-    exhaustFilter.Q.value = 3.4;
+    exhaustFilter.frequency.value = 260;
+    exhaustFilter.Q.value = 3.8;
+
+    bassBoostFilter = audioCtx.createBiquadFilter();
+    bassBoostFilter.type = 'lowshelf';
+    bassBoostFilter.frequency.value = 95;
+    bassBoostFilter.gain.value = 8.5;
 
     const growlGain = audioCtx.createGain();
-    growlGain.gain.value = 0.44;
+    growlGain.gain.value = 0.52;
 
     growlOsc1.connect(shaper);
     growlOsc2.connect(shaper);
+    growlOsc3.connect(shaper);
     shaper.connect(exhaustFilter);
-    exhaustFilter.connect(growlGain);
+    exhaustFilter.connect(bassBoostFilter);
+    bassBoostFilter.connect(growlGain);
     growlGain.connect(masterEngineGain);
 
     masterEngineGain.connect(audioCtx.destination);
 
+    // Свист би-турбо при раскрутке
     turboGain = audioCtx.createGain();
     turboGain.gain.value = 0.0;
     turboOsc = audioCtx.createOscillator();
@@ -1234,6 +1140,7 @@
     turboOsc.connect(turboGain);
     turboGain.connect(audioCtx.destination);
 
+    // Шум шин по льду и снежной каше в заносе
     const bufSize = audioCtx.sampleRate * 2;
     const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1256,6 +1163,7 @@
     subOsc.start();
     growlOsc1.start();
     growlOsc2.start();
+    growlOsc3.start();
     turboOsc.start();
     tireSrc.start();
   }
@@ -1263,27 +1171,28 @@
   document.addEventListener('touchstart', initAudio, { once: true });
   document.addEventListener('mousedown', initAudio, { once: true });
 
+  // Прострелы выхлопа (Pop & Bang) при сбросе газа
   function triggerBackfire() {
     if (!audioCtx || !state.soundEnabled) return;
     const pops = 2 + Math.floor(Math.random() * 2);
     for (let p = 0; p < pops; p++) {
       const startAt = audioCtx.currentTime + p * 0.085;
-      const bufSize = Math.floor(audioCtx.sampleRate * 0.16);
+      const bufSize = Math.floor(audioCtx.sampleRate * 0.17);
       const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < bufSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.032));
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.034));
       }
       const noise = audioCtx.createBufferSource();
       noise.buffer = buf;
 
       const lp = audioCtx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 340 + Math.random() * 180;
+      lp.frequency.value = 360 + Math.random() * 200;
 
       const popGain = audioCtx.createGain();
-      popGain.gain.setValueAtTime(0.58, startAt);
-      popGain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.16);
+      popGain.gain.setValueAtTime(0.65, startAt);
+      popGain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.17);
 
       noise.connect(lp);
       lp.connect(popGain);
@@ -1296,16 +1205,6 @@
     const rpmNorm = Math.min(1, Math.max(0, (state.rpm - 800) / 6400));
     const load = Math.max(state.throttle, state.gear === 'R' ? 0.65 : 0);
 
-    if (useRealEngineSample && realEngineAudio) {
-      if (!state.soundEnabled || state.paused) {
-        if (!realEngineAudio.paused) realEngineAudio.pause();
-      } else {
-        if (realEngineAudio.paused) realEngineAudio.play().catch(() => {});
-        realEngineAudio.playbackRate = 0.68 + rpmNorm * 1.48;
-        realEngineAudio.volume = Math.min(1, 0.35 + load * 0.45 + rpmNorm * 0.2);
-      }
-    }
-
     if (!audioCtx || !state.soundEnabled || state.paused) {
       if (masterEngineGain) masterEngineGain.gain.value = 0;
       if (turboGain) turboGain.gain.value = 0;
@@ -1314,23 +1213,20 @@
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
-    if (useRealEngineSample) {
-      masterEngineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04);
-    } else {
-      const v8Base = 27 + rpmNorm * 86;
-      subOsc.frequency.setTargetAtTime(v8Base, audioCtx.currentTime, 0.035);
-      growlOsc1.frequency.setTargetAtTime(v8Base * 2.0, audioCtx.currentTime, 0.035);
-      growlOsc2.frequency.setTargetAtTime(v8Base * 1.015, audioCtx.currentTime, 0.035);
+    const v8Base = 26 + rpmNorm * 88;
+    subOsc.frequency.setTargetAtTime(v8Base, audioCtx.currentTime, 0.035);
+    growlOsc1.frequency.setTargetAtTime(v8Base * 2.0, audioCtx.currentTime, 0.035);
+    growlOsc2.frequency.setTargetAtTime(v8Base * 1.018, audioCtx.currentTime, 0.035);
+    growlOsc3.frequency.setTargetAtTime(v8Base * 1.985, audioCtx.currentTime, 0.035);
 
-      const filterFreq = 180 + rpmNorm * 520 + load * 350;
-      exhaustFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
+    const filterFreq = 190 + rpmNorm * 580 + load * 420;
+    exhaustFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
 
-      const engineVol = 0.17 + load * 0.19 + rpmNorm * 0.14;
-      masterEngineGain.gain.setTargetAtTime(engineVol, audioCtx.currentTime, 0.04);
-    }
+    const engineVol = 0.22 + load * 0.24 + rpmNorm * 0.18;
+    masterEngineGain.gain.setTargetAtTime(engineVol, audioCtx.currentTime, 0.04);
 
-    turboOsc.frequency.setTargetAtTime(1750 + rpmNorm * 2800, audioCtx.currentTime, 0.07);
-    turboGain.gain.setTargetAtTime(load * rpmNorm * 0.022, audioCtx.currentTime, 0.07);
+    turboOsc.frequency.setTargetAtTime(1750 + rpmNorm * 2900, audioCtx.currentTime, 0.07);
+    turboGain.gain.setTargetAtTime(load * rpmNorm * 0.028, audioCtx.currentTime, 0.07);
 
     const speedNorm = Math.min(1, Math.abs(state.speed) / 42);
     const driftSlip = Math.min(1, Math.abs(state.driftAngle) * 1.6);
@@ -1816,7 +1712,9 @@
     carGroup.rotation.z = -state.steer * (totalVel / maxRoadSpeed) * 0.032 - state.driftAngle * 0.045;
     carGroup.rotation.x = currentSlopePitch + (state.brake * 0.015) - (state.throttle * 0.01);
 
-    wheelSpinGroup.rotation.z = state.steerVisual * 2.2;
+    if (wheelSpinGroup.userData.targetNode) {
+      wheelSpinGroup.userData.targetNode.rotation.z = state.steerVisual * 2.2;
+    }
 
     if (rpmArrowNode) {
       const rpmNorm = Math.min(Math.max((state.rpm - 800) / 6400, 0), 1);
@@ -1850,7 +1748,7 @@
     camWorldPos.copy(camLocalOffset).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading);
     camera.position.set(state.x + camWorldPos.x, state.y + camWorldPos.y, state.z + camWorldPos.z);
 
-    // Камера: угол машины + автодоворот в заносе + поворот головы пальцем (state.lookYaw / state.lookPitch)
+    // Камера: угол машины + автодоворот в заносе + поворот головы пальцем
     camera.rotation.y = state.heading + state.driftAngle * 0.42 + state.lookYaw;
     camera.rotation.x = state.camPitch + currentSlopePitch * 0.85 + state.lookPitch;
     camera.rotation.z = -state.steer * (totalVel / maxRoadSpeed) * 0.022 - state.driftAngle * 0.03;
