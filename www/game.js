@@ -1,13 +1,13 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   Кольцевая 3D-трасса Bushido Peak с зимней обработкой (-34°), светом фар,
-   снегопадом, Raycast-физикой по поверхности трассы и звуком V8 Biturbo.
+   Бесконечная зимняя 3D-трасса (-34°) с автоматическим тайлингом сегментов,
+   светом фар, снегопадом, Raycast-физикой по рельефу и звуком V8 Biturbo.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v9';
+  const STORAGE_KEY = 'minus34_rally_settings_v10';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -141,14 +141,14 @@
   const fogColorNight = new THREE.Color(0x0f1520);
   scene.fog = new THREE.FogExp2(0x0f1520, 0.0085);
 
-  const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.04, 320);
+  const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.04, 340);
   camera.rotation.order = 'YXZ';
 
   // --- ОСВЕЩЕНИЕ И ФАРЫ MERCEDES-AMG E63 ---
-  const hemiLight = new THREE.HemisphereLight(0x7c93ad, 0x18202c, 0.55);
+  const hemiLight = new THREE.HemisphereLight(0x7c93ad, 0x18202c, 0.65);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xb8cde3, 0.45);
+  const dirLight = new THREE.DirectionalLight(0xb8cde3, 0.55);
   dirLight.position.set(45, 70, 30);
   scene.add(dirLight);
 
@@ -179,10 +179,11 @@
   }
   const snowflakeTex = createSnowflakeTexture();
 
-  // --- ЗАГРУЗКА 3D-ТРАССЫ (BURNOUT DOMINATOR BUSHIDO PEAK) + ЗИМНЯЯ ОБРАБОТКА ---
+  // --- ЗАГРУЗКА 3D-ТРАССЫ И БЕСКОНЕЧНЫЙ ТАЙЛИНГ СЕГМЕНТОВ ---
   const loader = new THREE.GLTFLoader();
   const trackMeshes = [];
-  let trackModel = null;
+  const trackChunks = [];
+  let trackStepZ = 0;
 
   function loadFirstAvailable(paths, onSuccess, onFail) {
     let idx = 0;
@@ -203,62 +204,85 @@
   }
 
   const trackCandidates = [
-    'track/scene.gltf',
-    'track/scene.glb',
     'track.glb',
-    'track.gltf'
+    'track.gltf',
+    'track/scene.gltf',
+    'track/scene.glb'
   ];
 
-  // Автоматический поиск точки спавна на полотне дороги
+  // Выравниваем модель дороги строго вдоль оси Z (движение вперёд = -Z)
+  function alignTrackToZAxis(baseScene) {
+    let bestAngle = 0;
+    let minWidth = Infinity;
+    for (let deg = 0; deg < 180; deg += 5) {
+      const rad = (deg * Math.PI) / 180;
+      baseScene.rotation.y = rad;
+      baseScene.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(baseScene);
+      const sz = new THREE.Vector3();
+      b.getSize(sz);
+      if (sz.x < minWidth && sz.z > sz.x) {
+        minWidth = sz.x;
+        bestAngle = rad;
+      }
+    }
+    baseScene.rotation.y = bestAngle;
+    baseScene.updateMatrixWorld(true);
+  }
+
+  function resetTrackChunks() {
+    if (trackChunks.length === 0 || trackStepZ <= 0) return;
+    for (let i = 0; i < trackChunks.length; i++) {
+      trackChunks[i].position.z = -i * trackStepZ;
+      trackChunks[i].updateMatrixWorld(true);
+    }
+  }
+
+  function updateInfiniteTrack() {
+    if (trackChunks.length === 0 || trackStepZ <= 0) return;
+    const totalSpan = trackStepZ * trackChunks.length;
+    for (let i = 0; i < trackChunks.length; i++) {
+      const chunk = trackChunks[i];
+      if (chunk.position.z - state.z > trackStepZ * 1.15) {
+        chunk.position.z -= totalSpan;
+        chunk.updateMatrixWorld(true);
+      } else if (state.z - chunk.position.z > trackStepZ * 2.15) {
+        chunk.position.z += totalSpan;
+        chunk.updateMatrixWorld(true);
+      }
+    }
+  }
+
   function findBestSpawnOnTrack() {
     if (trackMeshes.length === 0) return;
-    const box = new THREE.Box3();
-    trackMeshes.forEach((m) => box.expandByObject(m));
-
     const ray = new THREE.Raycaster();
     const down = new THREE.Vector3(0, -1, 0);
-    const startY = box.max.y + 50;
-
-    const cx = (box.min.x + box.max.x) * 0.5;
-    const cz = (box.min.z + box.max.z) * 0.5;
-    const spanX = (box.max.x - box.min.x) * 0.42;
-    const spanZ = (box.max.z - box.min.z) * 0.42;
 
     let bestPoint = null;
-    let bestHeading = 0;
     let bestScore = -999999;
 
-    for (let gx = -8; gx <= 8; gx++) {
-      for (let gz = -8; gz <= 8; gz++) {
-        const px = cx + (gx / 8) * spanX;
-        const pz = cz + (gz / 8) * spanZ;
-        ray.set(new THREE.Vector3(px, startY, pz), down);
+    for (let gx = -10; gx <= 10; gx++) {
+      for (let gz = -15; gz <= 15; gz++) {
+        const px = gx * 1.4;
+        const pz = -15 + gz * 2.0;
+        ray.set(new THREE.Vector3(px, 120, pz), down);
         const hits = ray.intersectObjects(trackMeshes, false);
         if (hits.length === 0) continue;
 
         const hit = hits[0];
         const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-        if (n.y < 0.88) continue;
+        if (n.y < 0.85) continue;
 
-        const mName = ((hit.object.name || '') + ' ' + ((hit.object.material && hit.object.material.name) || '')).toLowerCase();
-        const isRoadMat = mName.includes('road') || mName.includes('asphalt') || mName.includes('track') || mName.includes('street') || mName.includes('pave');
+        ray.set(new THREE.Vector3(px, hit.point.y + 10, pz - 10), down);
+        const fHits = ray.intersectObjects(trackMeshes, false);
+        if (fHits.length === 0) continue;
 
-        for (let dirIdx = 0; dirIdx < 4; dirIdx++) {
-          const ang = (dirIdx * Math.PI) / 2;
-          const fx = px - Math.sin(ang) * 8;
-          const fz = pz - Math.cos(ang) * 8;
-          ray.set(new THREE.Vector3(fx, hit.point.y + 8, fz), down);
-          const fHits = ray.intersectObjects(trackMeshes, false);
-          if (fHits.length === 0) continue;
-
-          const dy = Math.abs(fHits[0].point.y - hit.point.y);
-          if (dy < 1.2) {
-            const score = (isRoadMat ? 500 : 0) + n.y * 100 - dy * 30 - Math.hypot(px - cx, pz - cz) * 0.05;
-            if (score > bestScore) {
-              bestScore = score;
-              bestPoint = hit.point.clone();
-              bestHeading = ang;
-            }
+        const dy = Math.abs(fHits[0].point.y - hit.point.y);
+        if (dy < 1.8) {
+          const score = n.y * 100 - dy * 25 - Math.abs(px) * 1.5;
+          if (score > bestScore) {
+            bestScore = score;
+            bestPoint = hit.point.clone();
           }
         }
       }
@@ -268,11 +292,11 @@
       state.spawnX = bestPoint.x;
       state.spawnY = bestPoint.y;
       state.spawnZ = bestPoint.z;
-      state.spawnHeading = bestHeading;
+      state.spawnHeading = 0;
       state.x = bestPoint.x;
       state.y = bestPoint.y;
       state.z = bestPoint.z;
-      state.heading = bestHeading;
+      state.heading = 0;
     }
   }
 
@@ -281,52 +305,59 @@
   loadFirstAvailable(
     trackCandidates,
     (gltf) => {
-      trackModel = gltf.scene;
+      const baseModel = gltf.scene;
+      alignTrackToZAxis(baseModel);
 
-      const rawBox = new THREE.Box3().setFromObject(trackModel);
+      const rawBox = new THREE.Box3().setFromObject(baseModel);
       const rawSize = new THREE.Vector3();
       rawBox.getSize(rawSize);
-      const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
-      if (maxDim > 0) {
-        const targetSize = 1150;
-        const scale = targetSize / maxDim;
-        trackModel.scale.setScalar(scale);
+
+      if (rawSize.z > 0) {
+        const targetLength = 480;
+        const scale = targetLength / rawSize.z;
+        baseModel.scale.setScalar(scale);
       }
 
-      const scaledBox = new THREE.Box3().setFromObject(trackModel);
+      baseModel.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(baseModel);
       const center = new THREE.Vector3();
+      const scaledSize = new THREE.Vector3();
       scaledBox.getCenter(center);
-      trackModel.position.set(-center.x, -scaledBox.min.y, -center.z);
-      trackModel.updateMatrixWorld(true);
+      scaledBox.getSize(scaledSize);
 
-      trackModel.traverse((obj) => {
+      baseModel.position.set(-center.x, -scaledBox.min.y, -center.z);
+      baseModel.updateMatrixWorld(true);
+
+      baseModel.traverse((obj) => {
         if (!obj.isMesh) return;
         obj.frustumCulled = false;
-        trackMeshes.push(obj);
-
-        const n = ((obj.name || '') + ' ' + ((obj.material && obj.material.name) || '')).toLowerCase();
-        const isRoad = n.includes('road') || n.includes('asphalt') || n.includes('street') || n.includes('track') || n.includes('bridge');
-        const isFoliage = n.includes('tree') || n.includes('leaf') || n.includes('bush') || n.includes('grass') || n.includes('pine') || n.includes('foliage');
-
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         mats.forEach((m) => {
           if (!m) return;
           m.side = THREE.DoubleSide;
           if (m.color) {
-            if (isRoad) {
-              m.color.setRGB(0.62, 0.68, 0.76);
-              if (typeof m.roughness === 'number') m.roughness = 0.68;
-            } else if (isFoliage) {
-              m.color.setRGB(0.75, 0.85, 0.92);
-            } else {
-              m.color.lerp(new THREE.Color(0xc8d8e8), 0.58);
-              if (typeof m.roughness === 'number') m.roughness = 0.88;
-            }
+            m.color.lerp(new THREE.Color(0xdbe8f5), 0.18);
           }
         });
       });
 
-      scene.add(trackModel);
+      trackStepZ = scaledSize.z * 0.985;
+
+      for (let i = 0; i < 3; i++) {
+        const chunkWrapper = new THREE.Group();
+        const cloned = i === 0 ? baseModel : baseModel.clone();
+        chunkWrapper.add(cloned);
+        chunkWrapper.position.set(0, 0, -i * trackStepZ);
+        scene.add(chunkWrapper);
+        chunkWrapper.updateMatrixWorld(true);
+
+        chunkWrapper.traverse((obj) => {
+          if (obj.isMesh) trackMeshes.push(obj);
+        });
+
+        trackChunks.push(chunkWrapper);
+      }
+
       findBestSpawnOnTrack();
       state.trackLoaded = true;
       updateModelStatus();
@@ -334,7 +365,7 @@
     () => {
       if (modelStatusEl) {
         modelStatusEl.style.color = '#f87171';
-        modelStatusEl.textContent = 'Ошибка: файл трассы не найден';
+        modelStatusEl.textContent = 'Ошибка: файл track.glb не найден';
       }
     }
   );
@@ -343,7 +374,7 @@
     if (!modelStatusEl) return;
     if (state.e63Loaded && state.trackLoaded) {
       modelStatusEl.style.color = '#34d399';
-      modelStatusEl.textContent = 'E63 и трасса Bushido Peak готовы';
+      modelStatusEl.textContent = 'E63 и бесконечная трасса готовы';
     } else if (state.e63Loaded) {
       modelStatusEl.style.color = '#fbbf24';
       modelStatusEl.textContent = 'E63 готов, загрузка трассы...';
@@ -352,6 +383,7 @@
       modelStatusEl.textContent = 'Трасса готова, загрузка E63...';
     }
   }
+
   // --- ОБЪЁМНАЯ ЗИМНЯЯ МЕТЕЛЬ И СНЕЖНАЯ ПЫЛЬ В СВЕТЕ ФАР ---
   function createSnowLayer(count, size, areaX, areaZ) {
     const geo = new THREE.BufferGeometry();
@@ -499,7 +531,6 @@
       }
     }
   );
-
   // --- СИНТЕЗАТОР ЗВУКА V8 BITURBO (MERCEDES-AMG E63 BRABUS 800) ---
   let audioCtx = null;
   let subOsc = null;
@@ -787,27 +818,27 @@
     const dpr = window.devicePixelRatio || 1;
     if (preset === 'min') {
       renderer.setPixelRatio(0.85);
-      camera.far = 160;
+      camera.far = 170;
       snowNear.visible = false;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'med') {
       renderer.setPixelRatio(1.1);
-      camera.far = 220;
+      camera.far = 230;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = false;
     } else if (preset === 'high') {
       renderer.setPixelRatio(Math.min(dpr, 1.75));
-      camera.far = 320;
+      camera.far = 340;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'max') {
       renderer.setPixelRatio(Math.min(dpr, 2.25));
-      camera.far = 420;
+      camera.far = 440;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'ultra') {
       renderer.setPixelRatio(Math.min(dpr, 3.0));
-      camera.far = 520;
+      camera.far = 540;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     }
@@ -824,8 +855,8 @@
       scene.background = skyNightTex;
       scene.fog.color = fogColorNight.clone();
       scene.fog.density = 0.0085;
-      hemiLight.intensity = 0.55;
-      dirLight.intensity = 0.45;
+      hemiLight.intensity = 0.65;
+      dirLight.intensity = 0.55;
       cabinLight.intensity = 0.48;
       headlightLeft.intensity = 12.0;
       headlightRight.intensity = 12.0;
@@ -834,8 +865,8 @@
       scene.background = skyDayTex;
       scene.fog.color = fogColorDay.clone();
       scene.fog.density = 0.0055;
-      hemiLight.intensity = 1.2;
-      dirLight.intensity = 1.3;
+      hemiLight.intensity = 1.25;
+      dirLight.intensity = 1.35;
       cabinLight.intensity = 0.65;
       headlightLeft.intensity = 0;
       headlightRight.intensity = 0;
@@ -874,6 +905,7 @@
   }
 
   function restartRace() {
+    resetTrackChunks();
     state.speed = 0;
     state.steer = 0;
     state.steerVisual = 0;
@@ -937,7 +969,7 @@
     state.soundEnabled = val === 'on';
   });
 
-  // --- RAYCAST-ФИЗИКА ПО 3D-ПОВЕРХНОСТИ ТРАССЫ BUSHIDO PEAK ---
+  // --- RAYCAST-ФИЗИКА ПО 3D-ПОВЕРХНОСТИ БЕСКОНЕЧНОЙ ТРАССЫ ---
   const groundRay = new THREE.Raycaster();
   const wallRay = new THREE.Raycaster();
   const downVec = new THREE.Vector3(0, -1, 0);
@@ -948,8 +980,8 @@
 
   function sampleTrackHeight(px, py, pz) {
     if (trackMeshes.length === 0) return null;
-    groundRay.set(new THREE.Vector3(px, py + 4.5, pz), downVec);
-    groundRay.far = 18;
+    groundRay.set(new THREE.Vector3(px, py + 6.0, pz), downVec);
+    groundRay.far = 22;
     const hits = groundRay.intersectObjects(trackMeshes, false);
     if (hits.length === 0) return null;
     return hits[0];
@@ -970,10 +1002,10 @@
     state.steerVisual += (targetSteer - state.steerVisual) * Math.min(1, dt * 14);
 
     const maxRoadSpeed = 64.0;
-    const maxSnowSpeed = 14.0;
+    const maxSnowSpeed = 16.0;
     const currentMaxSpeed = maxRoadSpeed * (1 - state.snowDepth) + maxSnowSpeed * state.snowDepth;
     const maxReverse = -14.5;
-    const tractionMult = 1.0 - state.snowDepth * 0.45;
+    const tractionMult = 1.0 - state.snowDepth * 0.4;
 
     if (state.throttle > 0) {
       const boost = (state.speed < 0 ? 34.0 : 22.0) * tractionMult;
@@ -993,7 +1025,7 @@
     }
 
     if (state.snowDepth > 0 && Math.abs(state.speed) > 0.2) {
-      const snowDrag = state.snowDepth * (10.0 + Math.abs(state.speed) * 1.1);
+      const snowDrag = state.snowDepth * (9.0 + Math.abs(state.speed) * 1.0);
       state.speed -= Math.sign(state.speed) * snowDrag * dt;
       if (Math.abs(state.speed) < 0.25) state.speed = 0;
     }
@@ -1050,7 +1082,7 @@
     let blocked = false;
     if (trackMeshes.length > 0 && Math.abs(state.speed) > 0.2) {
       const moveDir = new THREE.Vector3(stepX, 0, stepZ).normalize();
-      wallRay.set(new THREE.Vector3(state.x, state.y + 0.75, state.z), moveDir);
+      wallRay.set(new THREE.Vector3(state.x, state.y + 0.85, state.z), moveDir);
       wallRay.far = 2.6;
       const wallHits = wallRay.intersectObjects(trackMeshes, false);
       if (wallHits.length > 0) {
@@ -1076,9 +1108,7 @@
         state.z = nextZ;
         state.y += (groundHit.point.y - state.y) * Math.min(1, dt * 22);
 
-        const mName = ((groundHit.object.name || '') + ' ' + ((groundHit.object.material && groundHit.object.material.name) || '')).toLowerCase();
-        const onRoad = mName.includes('road') || mName.includes('asphalt') || mName.includes('street') || mName.includes('track') || mName.includes('bridge');
-        state.snowDepth = onRoad ? 0 : 0.65;
+        state.snowDepth = Math.abs(state.x) > 18 ? 0.55 : 0;
 
         const fwdHit = sampleTrackHeight(state.x - Math.sin(state.heading) * 2.2, state.y, state.z - Math.cos(state.heading) * 2.2);
         if (fwdHit) {
@@ -1097,6 +1127,8 @@
         state.speed *= -0.3;
       }
     }
+
+    updateInfiniteTrack();
 
     state.distance += Math.abs(state.speed) * dt;
     state.elapsedTime += dt;
@@ -1156,7 +1188,7 @@
         pnDir.textContent = 'Задний ход (R)';
         pnSpd.textContent = 'Осторожно сзади';
       } else {
-        pnDir.textContent = 'Bushido Peak -34°';
+        pnDir.textContent = 'Зимний спецучасток -34°';
         pnSpd.textContent = `${Math.round(Math.abs(state.speed) * 3.6)} км/ч`;
       }
     }
