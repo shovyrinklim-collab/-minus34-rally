@@ -1,14 +1,13 @@
 /* ==========================================================================
-   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v22)
-   Физика в стиле Car Parking Multiplayer (чёткий руль + контролируемый дрифт),
-   правильное качение колёс по оси X и выворот передних колёс по оси Y,
-   атмосферный снегопад, АЗС «Роснефть» справа/слева каждые ~1000 м.
+   -34° RALLY — MERCEDES-AMG E63 BRABUS 800 (v23 — 60 FPS + БЕЗ ТРЕСКА ЗВУКА)
+   Идеальная центровка колёс, нативный WebAudio V8 (без ScriptProcessor),
+   настройка дальности прорисовки (100–1000 м) и оптимизация под 60 FPS.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v22';
+  const STORAGE_KEY = 'minus34_rally_settings_v23';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -16,6 +15,7 @@
     seatZ: -0.22,
     camFov: 68,
     camPitch: -0.09,
+    drawDist: 380,
     gfx: 'high',
     showFps: true,
     soundEnabled: true,
@@ -40,6 +40,7 @@
         seatZ: state.seatZ,
         camFov: state.camFov,
         camPitch: state.camPitch,
+        drawDist: state.drawDist,
         gfx: state.gfx,
         showFps: state.showFps,
         soundEnabled: state.soundEnabled,
@@ -67,6 +68,7 @@
     seatZ: saved.seatZ,
     camFov: saved.camFov,
     camPitch: saved.camPitch,
+    drawDist: Math.max(100, Math.min(1000, saved.drawDist || 380)),
 
     lookYaw: 0,
     lookPitch: 0,
@@ -108,17 +110,18 @@
   if (menuModalEl) {
     menuModalEl.style.background = '#05070b';
     menuModalEl.style.backdropFilter = 'none';
-    menuModalEl.style.webkitBackdropFilter = 'none';
+    menuModalEl.webkitBackdropFilter = 'none';
   }
 
-  // --- THREE.JS РЕНДЕРЕР ---
+  // --- THREE.JS РЕНДЕРЕР (ОПТИМИЗИРОВАН ПОД METAL / IOS) ---
   const canvas = document.getElementById('gameCanvas');
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
-    powerPreference: 'high-performance'
+    antialias: false,
+    powerPreference: 'high-performance',
+    stencil: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -228,9 +231,9 @@
   // --- МОРОЗНОЕ НЕБО И ТУМАН (-34°) ---
   function createWinterSkyTexture(isNight) {
     const c = document.createElement('canvas');
-    c.width = 512; c.height = 256;
+    c.width = 256; c.height = 128;
     const ctx = c.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
     if (isNight) {
       grad.addColorStop(0.0, '#04070d');
       grad.addColorStop(0.58, '#0c131f');
@@ -243,7 +246,7 @@
       grad.addColorStop(1.0, '#dce6f0');
     }
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillRect(0, 0, 256, 128);
     return new THREE.CanvasTexture(c);
   }
 
@@ -253,64 +256,57 @@
 
   const fogColorDay = new THREE.Color(0xc7d6e6);
   const fogColorNight = new THREE.Color(0x0d131d);
-  scene.fog = new THREE.FogExp2(0x0d131d, 0.0064);
+  scene.fog = new THREE.FogExp2(0x0d131d, 0.0068);
 
-  const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.04, 400);
+  const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.05, state.drawDist);
   camera.rotation.order = 'YXZ';
 
-  // --- ОСВЕЩЕНИЕ И ФАРЫ MERCEDES-AMG E63 ---
-  const hemiLight = new THREE.HemisphereLight(0x9fb8d6, 0x263245, 0.95);
+  // --- ОСВЕЩЕНИЕ И ФАРЫ (МИНИМУМ ИСТОЧНИКОВ СВЕТА ДЛЯ ВЫСОКОГО FPS) ---
+  const hemiLight = new THREE.HemisphereLight(0x9fb8d6, 0x263245, 1.0);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xdbeafe, 0.85);
+  const dirLight = new THREE.DirectionalLight(0xdbeafe, 0.9);
   dirLight.position.set(45, 70, 30);
   scene.add(dirLight);
 
-  const carFillLight = new THREE.PointLight(0xdce8f8, 1.35, 9.5);
-  carFillLight.position.set(0, 2.6, 0.5);
+  const carFillLight = new THREE.PointLight(0xdce8f8, 1.25, 8.5);
+  carFillLight.position.set(0, 2.5, 0.4);
 
-  const cabinLight = new THREE.PointLight(0xffdcb8, 0.85, 2.8);
-  cabinLight.position.set(-0.20, 1.24, -0.35);
-
-  const headlightLeft = new THREE.SpotLight(0xffc978, 13.5, 175, Math.PI / 3.0, 0.52, 0.78);
-  const headlightRight = new THREE.SpotLight(0xffc978, 13.5, 175, Math.PI / 3.0, 0.52, 0.78);
+  const headlightLeft = new THREE.SpotLight(0xffc978, 12.0, 145, Math.PI / 3.0, 0.55, 0.85);
+  const headlightRight = new THREE.SpotLight(0xffc978, 12.0, 145, Math.PI / 3.0, 0.55, 0.85);
   headlightLeft.position.set(-0.68, 0.72, -1.9);
   headlightRight.position.set(0.68, 0.72, -1.9);
-  headlightLeft.target.position.set(-1.2, -0.5, -28);
-  headlightRight.target.position.set(1.2, -0.5, -28);
-
-  const fogGlowLight = new THREE.PointLight(0xffb454, 2.8, 28, 1.4);
-  fogGlowLight.position.set(0, 1.15, -6.5);
+  headlightLeft.target.position.set(-1.2, -0.5, -26);
+  headlightRight.target.position.set(1.2, -0.5, -26);
 
   function createSnowflakeTexture() {
     const c = document.createElement('canvas');
-    c.width = 64; c.height = 64;
+    c.width = 32; c.height = 32;
     const ctx = c.getContext('2d');
-    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    const grad = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
     grad.addColorStop(0, 'rgba(255, 246, 232, 1)');
     grad.addColorStop(0.45, 'rgba(235, 238, 245, 0.80)');
     grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(0, 0, 32, 32);
     return new THREE.CanvasTexture(c);
   }
   const snowflakeTex = createSnowflakeTexture();
 
-  // --- ПРОЦЕДУРНЫЕ РЕАЛИСТИЧНЫЕ ТЕКСТУРЫ ДОРОГИ, РОСНЕФТИ И ДОМОВ ---
+  // --- ОБЩИЕ ТЕКСТУРЫ И МАТЕРИАЛЫ ---
   function createWinterRoadTexture() {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
 
     ctx.fillStyle = '#242931';
-    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillRect(0, 0, 256, 256);
 
-    for (let i = 0; i < 16000; i++) {
-      const rx = Math.random() * 512;
-      const ry = Math.random() * 512;
-      const bright = Math.random() > 0.45;
-      ctx.fillStyle = bright ? 'rgba(210, 225, 240, 0.08)' : 'rgba(10, 14, 20, 0.16)';
+    for (let i = 0; i < 4000; i++) {
+      const rx = Math.random() * 256;
+      const ry = Math.random() * 256;
+      ctx.fillStyle = Math.random() > 0.45 ? 'rgba(210, 225, 240, 0.08)' : 'rgba(10, 14, 20, 0.16)';
       ctx.fillRect(rx, ry, 2, 2);
     }
 
@@ -320,45 +316,43 @@
       g.addColorStop(0.5, `rgba(215, 228, 242, ${alpha})`);
       g.addColorStop(1, 'rgba(215, 228, 242, 0)');
       ctx.fillStyle = g;
-      ctx.fillRect(xCenter - width, 0, width * 2, 512);
+      ctx.fillRect(xCenter - width, 0, width * 2, 256);
     };
 
-    drawSnowStrip(0, 48, 0.65);
-    drawSnowStrip(512, 48, 0.65);
-    drawSnowStrip(256, 36, 0.28);
+    drawSnowStrip(0, 24, 0.65);
+    drawSnowStrip(256, 24, 0.65);
+    drawSnowStrip(128, 18, 0.28);
 
     ctx.fillStyle = 'rgba(15, 19, 25, 0.48)';
-    ctx.fillRect(105, 0, 36, 512);
-    ctx.fillRect(185, 0, 36, 512);
-    ctx.fillRect(291, 0, 36, 512);
-    ctx.fillRect(371, 0, 36, 512);
+    ctx.fillRect(52, 0, 18, 256);
+    ctx.fillRect(92, 0, 18, 256);
+    ctx.fillRect(145, 0, 18, 256);
+    ctx.fillRect(185, 0, 18, 256);
 
     ctx.fillStyle = 'rgba(225, 232, 240, 0.72)';
-    ctx.fillRect(32, 0, 7, 512);
-    ctx.fillRect(473, 0, 7, 512);
+    ctx.fillRect(16, 0, 4, 256);
+    ctx.fillRect(236, 0, 4, 256);
 
     ctx.fillStyle = 'rgba(235, 240, 248, 0.85)';
-    ctx.fillRect(252, 30, 8, 210);
+    ctx.fillRect(126, 15, 4, 105);
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     return tex;
   }
 
   function createSnowGroundTexture() {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = 128;
+    c.height = 128;
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#b4c5da';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4500; i++) {
-      const rx = Math.random() * 256;
-      const ry = Math.random() * 256;
+    ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 1200; i++) {
       ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(120,142,170,0.14)';
-      ctx.fillRect(rx, ry, 3, 3);
+      ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -369,58 +363,46 @@
 
   function createSignTexture(bgColor, borderColor, mainText, subText) {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = 128;
+    c.height = 128;
     const ctx = c.getContext('2d');
     ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 128, 128);
     ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 18;
-    ctx.strokeRect(14, 14, 228, 228);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, 112, 112);
 
     ctx.fillStyle = borderColor === '#dc2626' ? '#111827' : '#ffffff';
-    ctx.font = 'bold 84px sans-serif';
+    ctx.font = 'bold 42px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(mainText, 128, subText ? 105 : 132);
+    ctx.fillText(mainText, 64, subText ? 52 : 66);
 
     if (subText) {
-      ctx.font = 'bold 34px sans-serif';
-      ctx.fillText(subText, 128, 185);
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(subText, 64, 92);
     }
     return new THREE.CanvasTexture(c);
   }
 
   function createRosneftTotemTexture() {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 512;
+    c.width = 128;
+    c.height = 256;
     const ctx = c.getContext('2d');
 
     ctx.fillStyle = '#11141a';
-    ctx.fillRect(0, 0, 256, 512);
+    ctx.fillRect(0, 0, 128, 256);
 
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(8, 8, 240, 108);
-
+    ctx.fillRect(4, 4, 120, 54);
     ctx.fillStyle = '#ea580c';
-    ctx.fillRect(8, 104, 240, 14);
-
-    ctx.save();
-    ctx.translate(128, 42);
-    for (let i = 0; i < 8; i++) {
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = i % 2 === 0 ? '#ea580c' : '#111827';
-      ctx.beginPath();
-      ctx.ellipse(0, -14, 5, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    ctx.fillRect(4, 52, 120, 7);
 
     ctx.fillStyle = '#111827';
-    ctx.font = 'bold 28px sans-serif';
+    ctx.font = 'bold 15px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('РОСНЕФТЬ', 128, 92);
+    ctx.fillText('РОСНЕФТЬ', 64, 34);
 
     const rows = [
       { fuel: 'АИ-100', price: '79.40', bg: '#ea580c' },
@@ -430,22 +412,21 @@
     ];
 
     rows.forEach((r, idx) => {
-      const y = 136 + idx * 88;
+      const y = 68 + idx * 44;
       ctx.fillStyle = '#1a2029';
-      ctx.fillRect(14, y, 228, 74);
-
+      ctx.fillRect(7, y, 114, 37);
       ctx.fillStyle = r.bg;
-      ctx.fillRect(14, y, 90, 74);
+      ctx.fillRect(7, y, 45, 37);
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 20px sans-serif';
+      ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(r.fuel, 59, y + 44);
+      ctx.fillText(r.fuel, 29, y + 22);
 
       ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 33px monospace';
+      ctx.font = 'bold 16px monospace';
       ctx.textAlign = 'right';
-      ctx.fillText(r.price, 232, y + 48);
+      ctx.fillText(r.price, 116, y + 24);
     });
 
     return new THREE.CanvasTexture(c);
@@ -453,93 +434,52 @@
 
   function createRosneftBannerTexture() {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 128;
+    c.width = 256;
+    c.height = 64;
     const ctx = c.getContext('2d');
-
     ctx.fillStyle = '#11141a';
-    ctx.fillRect(0, 0, 512, 128);
-
+    ctx.fillRect(0, 0, 256, 64);
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 0, 512, 22);
+    ctx.fillRect(0, 0, 256, 11);
     ctx.fillStyle = '#ea580c';
-    ctx.fillRect(0, 106, 512, 22);
-
-    ctx.save();
-    ctx.translate(82, 64);
-    for (let i = 0; i < 8; i++) {
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#ea580c';
-      ctx.beginPath();
-      ctx.ellipse(0, -18, 6, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
+    ctx.fillRect(0, 53, 256, 11);
     ctx.fillStyle = '#facc15';
-    ctx.font = 'bold 52px sans-serif';
+    ctx.font = 'bold 28px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('РОСНЕФТЬ', 292, 65);
-
+    ctx.fillText('РОСНЕФТЬ', 128, 33);
     return new THREE.CanvasTexture(c);
   }
 
   function createShopWindowTexture() {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
+    c.width = 256;
+    c.height = 128;
     const ctx = c.getContext('2d');
-
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
     grad.addColorStop(0, '#ffe4a3');
-    grad.addColorStop(0.6, '#ffca6b');
     grad.addColorStop(1, '#d97706');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-
-    ctx.fillStyle = 'rgba(45, 30, 18, 0.35)';
-    ctx.fillRect(24, 95, 200, 12);
-    ctx.fillRect(24, 145, 200, 12);
-    ctx.fillRect(24, 195, 200, 61);
-
-    ctx.fillStyle = 'rgba(180, 50, 20, 0.45)';
-    for (let x = 34; x < 210; x += 24) {
-      ctx.fillRect(x, 72, 14, 23);
-      ctx.fillRect(x + 4, 122, 12, 23);
-    }
-
+    ctx.fillRect(0, 0, 256, 128);
     ctx.fillStyle = '#111827';
-    ctx.fillRect(280, 35, 195, 52);
+    ctx.fillRect(130, 18, 108, 28);
     ctx.fillStyle = '#facc15';
-    ctx.font = 'bold 28px sans-serif';
+    ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('КОФЕ • КАССА', 377, 69);
-
-    ctx.strokeStyle = '#1f242d';
-    ctx.lineWidth = 12;
-    ctx.strokeRect(0, 0, 512, 256);
-    ctx.beginPath();
-    ctx.moveTo(256, 0);
-    ctx.lineTo(256, 256);
-    ctx.stroke();
-
+    ctx.fillText('КОФЕ • КАССА', 184, 36);
     return new THREE.CanvasTexture(c);
   }
 
   function createWoodWallTexture(baseHex) {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = 128;
+    c.height = 128;
     const ctx = c.getContext('2d');
     ctx.fillStyle = baseHex;
-    ctx.fillRect(0, 0, 256, 256);
-
-    for (let y = 0; y < 256; y += 24) {
+    ctx.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 16) {
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(0, y, 256, 4);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillRect(0, y + 4, 256, 3);
+      ctx.fillRect(0, y, 128, 3);
     }
     return new THREE.CanvasTexture(c);
   }
@@ -553,45 +493,42 @@
   const shopWindowTex = createShopWindowTexture();
 
   const houseWallMats = [
-    new THREE.MeshStandardMaterial({ map: createWoodWallTexture('#6e4730'), roughness: 0.85 }),
-    new THREE.MeshStandardMaterial({ map: createWoodWallTexture('#854632'), roughness: 0.85 }),
-    new THREE.MeshStandardMaterial({ map: createWoodWallTexture('#4b5869'), roughness: 0.85 }),
-    new THREE.MeshStandardMaterial({ map: createWoodWallTexture('#7a5838'), roughness: 0.85 })
+    new THREE.MeshLambertMaterial({ map: createWoodWallTexture('#6e4730') }),
+    new THREE.MeshLambertMaterial({ map: createWoodWallTexture('#854632') }),
+    new THREE.MeshLambertMaterial({ map: createWoodWallTexture('#4b5869') }),
+    new THREE.MeshLambertMaterial({ map: createWoodWallTexture('#7a5838') })
   ];
 
-  const roadMat = new THREE.MeshStandardMaterial({
-    map: roadTex,
-    roughness: 0.52,
-    metalness: 0.14
-  });
-  const snowMat = new THREE.MeshStandardMaterial({
-    map: snowTex,
-    color: 0xc8d7e8,
-    roughness: 0.92,
-    metalness: 0.02
-  });
-  const metalMat = new THREE.MeshStandardMaterial({
-    color: 0x64748b,
-    roughness: 0.45,
-    metalness: 0.75
-  });
-  const pineMat = new THREE.MeshStandardMaterial({
-    color: 0x162b26,
-    roughness: 0.9
-  });
-  const treeSnowMat = new THREE.MeshStandardMaterial({
-    color: 0xdbe6f4,
-    roughness: 0.88
-  });
+  const roadMat = new THREE.MeshLambertMaterial({ map: roadTex });
+  const snowMat = new THREE.MeshLambertMaterial({ map: snowTex, color: 0xc8d7e8 });
+  const metalMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+  const pineMat = new THREE.MeshLambertMaterial({ color: 0x162b26 });
+  const treeSnowMat = new THREE.MeshLambertMaterial({ color: 0xdbe6f4 });
 
-  // --- ГЕОМЕТРИЯ МАГИСТРАЛИ И АЗС «РОСНЕФТЬ» КАЖДЫЕ ~1000 М (СПРАВА / СЛЕВА) ---
+  const sharedTrunkGeo = new THREE.CylinderGeometry(0.18, 0.28, 1.8, 5);
+  const sharedTrunkMat = new THREE.MeshLambertMaterial({ color: 0x3b281c });
+  const sharedCone1 = new THREE.ConeGeometry(2.1, 3.0, 5);
+  const sharedCone2 = new THREE.ConeGeometry(1.65, 2.6, 5);
+  const sharedCone3 = new THREE.ConeGeometry(1.15, 2.2, 5);
+  const sharedSnow1 = new THREE.ConeGeometry(1.85, 1.65, 5);
+  const sharedSnow2 = new THREE.ConeGeometry(1.45, 1.43, 5);
+  const sharedSnow3 = new THREE.ConeGeometry(1.01, 1.21, 5);
+
+  const sharedPoleGeo = new THREE.CylinderGeometry(0.09, 0.14, 7.6, 5);
+  const sharedArmGeo = new THREE.BoxGeometry(2.1, 0.1, 0.1);
+  const sharedBulbGeo = new THREE.BoxGeometry(0.55, 0.14, 0.28);
+  const sharedBulbMat = new THREE.MeshBasicMaterial({ color: 0xffcf87 });
+
+  // --- ГЕОМЕТРИЯ МАГИСТРАЛИ И АЗС «РОСНЕФТЬ» КАЖДЫЕ ~1000 М ---
   const ROAD_HALF_WIDTH = 5.8;
   const SEGMENT_LEN = 36;
-  const NUM_SEGMENTS = 26;
-  const BACK_SEGMENTS = 10;
+  const BACK_SEGMENTS = 5;
   const trackSegments = [];
-  const gasLights = [];
-  const streetLights = [];
+
+  function getForwardSegmentsCount() {
+    // Динамически подстраиваем количество сегментов трассы под выбранную дальность прорисовки (100–1000 м)
+    return Math.max(5, Math.min(30, Math.ceil(state.drawDist / SEGMENT_LEN) + 2));
+  }
 
   function getGasInfoForBucket(bucket) {
     const jitter = ((Math.abs(bucket * 7 + 3) % 5) - 2);
@@ -653,132 +590,68 @@
 
   function createPineTree() {
     const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.28, 1.8, 6),
-      new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.95 })
-    );
+    const trunk = new THREE.Mesh(sharedTrunkGeo, sharedTrunkMat);
     trunk.position.y = 0.9;
     tree.add(trunk);
 
-    const tiers = [
-      { y: 2.6, r: 2.1, h: 3.0 },
-      { y: 4.3, r: 1.65, h: 2.6 },
-      { y: 5.8, r: 1.15, h: 2.2 }
-    ];
-    tiers.forEach((t) => {
-      const greenCone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 7), pineMat);
-      greenCone.position.y = t.y;
-      tree.add(greenCone);
+    const g1 = new THREE.Mesh(sharedCone1, pineMat); g1.position.y = 2.6;
+    const s1 = new THREE.Mesh(sharedSnow1, treeSnowMat); s1.position.y = 3.32;
+    const g2 = new THREE.Mesh(sharedCone2, pineMat); g2.position.y = 4.3;
+    const s2 = new THREE.Mesh(sharedSnow2, treeSnowMat); s2.position.y = 4.92;
+    const g3 = new THREE.Mesh(sharedCone3, pineMat); g3.position.y = 5.8;
+    const s3 = new THREE.Mesh(sharedSnow3, treeSnowMat); s3.position.y = 6.32;
 
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.88, t.h * 0.55, 7), treeSnowMat);
-      snowCap.position.y = t.y + t.h * 0.24;
-      tree.add(snowCap);
-    });
+    tree.add(g1, s1, g2, s2, g3, s3);
     return tree;
   }
+
+  const sharedRoofMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+  const sharedWinMat = new THREE.MeshBasicMaterial({ color: 0xffd782 });
 
   function createVillageHouse(variant) {
     const house = new THREE.Group();
     const wallMat = houseWallMats[Math.abs(variant) % houseWallMats.length];
-
-    const width = 6.8 + (Math.abs(variant) % 3) * 1.1;
-    const depth = 8.2 + (Math.abs(variant) % 2) * 1.5;
-    const height = 3.5;
-
-    const plinth = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 0.25, 0.55, depth + 0.25),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
-    );
-    plinth.position.y = 0.27;
-    house.add(plinth);
+    const width = 7.0;
+    const depth = 8.6;
+    const height = 3.6;
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), wallMat);
-    body.position.y = 0.5 + height / 2;
+    body.position.y = height / 2;
     house.add(body);
 
-    const roofGeo = new THREE.ConeGeometry(Math.max(width, depth) * 0.80, 2.5, 4);
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82 });
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.y = 0.5 + height + 1.2;
+    const roofGeo = new THREE.ConeGeometry(6.4, 2.5, 4);
+    const roof = new THREE.Mesh(roofGeo, sharedRoofMat);
+    roof.position.y = height + 1.2;
     roof.rotation.y = Math.PI / 4;
     house.add(roof);
 
     const snowRoof = new THREE.Mesh(roofGeo, treeSnowMat);
-    snowRoof.scale.set(1.04, 0.96, 1.04);
-    snowRoof.position.y = 0.5 + height + 1.34;
+    snowRoof.scale.set(1.03, 0.96, 1.03);
+    snowRoof.position.y = height + 1.34;
     snowRoof.rotation.y = Math.PI / 4;
     house.add(snowRoof);
 
-    const chimney = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 1.6, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0x881337, roughness: 0.88 })
-    );
-    chimney.position.set(width * 0.22, 0.5 + height + 1.9, -depth * 0.15);
-    house.add(chimney);
-
-    const winGlassMat = new THREE.MeshBasicMaterial({ color: 0xffd782 });
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-
     [-1.7, 1.7].forEach((zOff) => {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.55, 1.35), frameMat);
-      frame.position.set(-width / 2 - 0.02, 2.15, zOff);
-      house.add(frame);
-
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.32), winGlassMat);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.35), sharedWinMat);
       win.rotation.y = -Math.PI / 2;
-      win.position.set(-width / 2 - 0.09, 2.15, zOff);
+      win.position.set(-width / 2 - 0.05, 1.95, zOff);
       house.add(win);
     });
-
-    const porch = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 0.45, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
-    );
-    porch.position.set(-width / 2 - 0.75, 0.25, 0);
-    house.add(porch);
-
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 2.05, 1.0),
-      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.75 })
-    );
-    door.position.set(-width / 2 - 0.03, 1.5, 0);
-    house.add(door);
-
-    const porchLamp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffedd5 })
-    );
-    porchLamp.position.set(-width / 2 - 0.35, 2.75, 0);
-    house.add(porchLamp);
-
-    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.92 });
-    const fenceLen = depth + 6.5;
-    const fence = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, fenceLen), fenceMat);
-    fence.position.set(-width / 2 - 2.8, 0.68, 0);
-    house.add(fence);
-
-    const yardTree = createPineTree();
-    yardTree.scale.setScalar(0.72);
-    yardTree.position.set(-width / 2 - 1.2, 0, depth / 2 + 1.8);
-    house.add(yardTree);
 
     return house;
   }
 
   function createStreetLamp(sideSign) {
     const lamp = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 7.6, 6), metalMat);
+    const pole = new THREE.Mesh(sharedPoleGeo, metalMat);
     pole.position.y = 3.8;
     lamp.add(pole);
 
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.1), metalMat);
+    const arm = new THREE.Mesh(sharedArmGeo, metalMat);
     arm.position.set(-sideSign * 0.95, 7.5, 0);
     lamp.add(arm);
 
-    const bulb = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.14, 0.28),
-      new THREE.MeshBasicMaterial({ color: 0xffcf87 })
-    );
+    const bulb = new THREE.Mesh(sharedBulbGeo, sharedBulbMat);
     bulb.position.set(-sideSign * 1.8, 7.42, 0);
     lamp.add(bulb);
 
@@ -791,35 +664,24 @@
 
     const apron = new THREE.Mesh(
       new THREE.BoxGeometry(21, 0.18, 62),
-      new THREE.MeshStandardMaterial({ color: 0x1a1f28, roughness: 0.64, metalness: 0.12 })
+      new THREE.MeshLambertMaterial({ color: 0x1a1f28 })
     );
     apron.position.set(s * 13.0, -0.02, 0);
     azs.add(apron);
 
-    const backSnow = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 64), snowMat);
-    backSnow.position.set(s * 23.8, 0.35, 0);
-    azs.add(backSnow);
-
     const shop = new THREE.Mesh(
       new THREE.BoxGeometry(8.4, 4.3, 16.5),
-      new THREE.MeshStandardMaterial({ color: 0x222730, roughness: 0.65 })
+      new THREE.MeshLambertMaterial({ color: 0x222730 })
     );
     shop.position.set(s * 18.6, 2.15, -3.5);
     azs.add(shop);
 
     const shopTrimYellow = new THREE.Mesh(
       new THREE.BoxGeometry(8.8, 0.55, 17.0),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 })
+      new THREE.MeshLambertMaterial({ color: 0xfacc15 })
     );
     shopTrimYellow.position.set(s * 18.6, 4.25, -3.5);
     azs.add(shopTrimYellow);
-
-    const shopTrimOrange = new THREE.Mesh(
-      new THREE.BoxGeometry(8.85, 0.22, 17.05),
-      new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 })
-    );
-    shopTrimOrange.position.set(s * 18.6, 3.90, -3.5);
-    azs.add(shopTrimOrange);
 
     const shopSnow = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.32, 16.8), treeSnowMat);
     shopSnow.position.set(s * 18.6, 4.62, -3.5);
@@ -835,7 +697,7 @@
 
     const canopyMain = new THREE.Mesh(
       new THREE.BoxGeometry(9.8, 1.08, 22.0),
-      new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.6 })
+      new THREE.MeshLambertMaterial({ color: 0x14171d })
     );
     canopyMain.position.set(s * 10.2, 5.25, 2);
     azs.add(canopyMain);
@@ -854,24 +716,13 @@
     roadSideBanner.position.set(s * 5.28, 5.25, 2);
     azs.add(roadSideBanner);
 
-    const frontBanner = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.05), bannerMat);
-    frontBanner.position.set(s * 10.2, 5.25, 13.03);
-    azs.add(frontBanner);
-
-    const rearBanner = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.05), bannerMat);
-    rearBanner.rotation.y = Math.PI;
-    rearBanner.position.set(s * 10.2, 5.25, -9.03);
-    azs.add(rearBanner);
-
     const canopySnow = new THREE.Mesh(new THREE.BoxGeometry(9.9, 0.34, 22.1), treeSnowMat);
     canopySnow.position.set(s * 10.2, 5.92, 2);
     azs.add(canopySnow);
 
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.55 });
-    const yellowBandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
-    const orangeBandMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 });
-    const pumpBodyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
-    const pumpTopMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 });
+    const pillarMat = new THREE.MeshLambertMaterial({ color: 0x1b2028 });
+    const yellowBandMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    const pumpBodyMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
 
     [-5.2, 9.2].forEach((zOff) => {
       const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 4.8, 0.56), pillarMat);
@@ -882,44 +733,13 @@
       band.position.set(s * 10.2, 1.5, zOff);
       azs.add(band);
 
-      const band2 = new THREE.Mesh(new THREE.BoxGeometry(0.63, 0.25, 0.63), orangeBandMat);
-      band2.position.set(s * 10.2, 1.0, zOff);
-      azs.add(band2);
-
-      const island = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.24, 4.8), yellowBandMat);
-      island.position.set(s * 10.2, 0.12, zOff + (zOff < 0 ? 1.3 : -1.3));
-      azs.add(island);
-
       const pumpZ = zOff + (zOff < 0 ? 2.0 : -2.0);
-      const pumpLow = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.22, 0.72), pumpBodyMat);
-      pumpLow.position.set(s * 10.2, 0.84, pumpZ);
+      const pumpLow = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.8, 0.72), pumpBodyMat);
+      pumpLow.position.set(s * 10.2, 0.9, pumpZ);
       azs.add(pumpLow);
-
-      const pumpTop = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.82, 0.74), pumpTopMat);
-      pumpTop.position.set(s * 10.2, 1.84, pumpZ);
-      azs.add(pumpTop);
-
-      const pumpDisplay = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.84, 0.42),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
-      );
-      pumpDisplay.rotation.y = s === 1 ? -Math.PI / 2 : Math.PI / 2;
-      pumpDisplay.position.set(s * 9.63, 1.85, pumpZ);
-      azs.add(pumpDisplay);
     });
 
-    const canopyLight = new THREE.PointLight(0xffe4ad, 3.6, 32, 1.4);
-    canopyLight.position.set(s * 10.2, 4.4, 2);
-    azs.add(canopyLight);
-    gasLights.push(canopyLight);
-
     const totemGroup = new THREE.Group();
-    const totemBody = new THREE.Mesh(
-      new THREE.BoxGeometry(1.95, 8.2, 0.54),
-      new THREE.MeshStandardMaterial({ color: 0x11141a, roughness: 0.5 })
-    );
-    totemGroup.add(totemBody);
-
     const totemFaceMat = new THREE.MeshBasicMaterial({ map: rosneftTotemTex });
     const faceFront = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 8.15), totemFaceMat);
     faceFront.position.z = 0.28;
@@ -927,7 +747,6 @@
     faceBack.rotation.y = Math.PI;
     faceBack.position.z = -0.28;
     totemGroup.add(faceFront, faceBack);
-
     totemGroup.position.set(s * 7.2, 4.1, 24.5);
     totemGroup.rotation.y = s === 1 ? -0.22 : 0.22;
     azs.add(totemGroup);
@@ -937,7 +756,7 @@
 
   function createRoadSign(tex, sideSign) {
     const signGroup = new THREE.Group();
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 6), metalMat);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 5), metalMat);
     post.position.y = 1.35;
     signGroup.add(post);
 
@@ -954,7 +773,7 @@
 
   function buildTrackSegmentMesh(zStart, zEnd, segIndex) {
     const group = new THREE.Group();
-    const steps = 9;
+    const steps = 4;
     const stepLen = (zEnd - zStart) / steps;
 
     const gasHere = getGasStationAtSegment(segIndex);
@@ -974,7 +793,7 @@
       const dx = x1 - x0;
       const dy = y1 - y0;
       const dz = z1 - z0;
-      const len = Math.hypot(dx, dy, dz) + 0.35;
+      const len = Math.hypot(dx, dy, dz) + 0.45;
 
       const yaw = Math.atan2(-dx, -dz);
       const pitch = Math.atan2(dy, Math.hypot(dx, dz));
@@ -986,7 +805,7 @@
       roadPiece.rotation.x = pitch;
       group.add(roadPiece);
 
-      const groundPiece = new THREE.Mesh(new THREE.PlaneGeometry(240, len + 1.2), snowMat);
+      const groundPiece = new THREE.Mesh(new THREE.PlaneGeometry(220, len + 1.4), snowMat);
       groundPiece.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.22, zMid);
       groundPiece.rotation.order = 'YXZ';
       groundPiece.rotation.y = yaw;
@@ -995,7 +814,7 @@
 
       [-1, 1].forEach((side) => {
         if (gasHere && gasHere.side === side) return;
-        const bank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.65, len + 0.25), snowMat);
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.65, len + 0.35), snowMat);
         bank.position.set(
           (x0 + x1) * 0.5 + side * (ROAD_HALF_WIDTH + 1.9),
           (y0 + y1) * 0.5 + 0.12,
@@ -1075,17 +894,10 @@
         lamp.position.set(cx + side * (ROAD_HALF_WIDTH + 1.15), cy, zMidSeg);
         lamp.rotation.y = yawSeg;
         group.add(lamp);
-
-        if (segIndex % 4 === 0) {
-          const light = new THREE.PointLight(0xffb866, 2.4, 24, 1.4);
-          light.position.set(cx + side * (ROAD_HALF_WIDTH - 0.5), cy + 7.1, zMidSeg);
-          group.add(light);
-          streetLights.push(light);
-        }
       }
     }
 
-    const treeCount = 6;
+    const treeCount = 5;
     for (let t = 0; t < treeCount; t++) {
       const side = t % 2 === 0 ? 1 : -1;
       if (isNearGasSide(side)) continue;
@@ -1106,29 +918,31 @@
   }
 
   let minGeneratedSeg = -BACK_SEGMENTS;
-  let maxGeneratedSeg = NUM_SEGMENTS - BACK_SEGMENTS - 1;
+  let maxGeneratedSeg = getForwardSegmentsCount() - 1;
 
   function initHighway() {
     trackSegments.forEach((s) => scene.remove(s.mesh));
     trackSegments.length = 0;
-    gasLights.length = 0;
-    streetLights.length = 0;
 
-    for (let idx = -BACK_SEGMENTS; idx < NUM_SEGMENTS - BACK_SEGMENTS; idx++) {
+    const fwdCount = getForwardSegmentsCount();
+    const curSeg = Math.floor(-state.z / SEGMENT_LEN);
+    minGeneratedSeg = curSeg - BACK_SEGMENTS;
+    maxGeneratedSeg = curSeg + fwdCount - 1;
+
+    for (let idx = minGeneratedSeg; idx <= maxGeneratedSeg; idx++) {
       const zStart = -idx * SEGMENT_LEN;
       const zEnd = -(idx + 1) * SEGMENT_LEN;
       const mesh = buildTrackSegmentMesh(zStart, zEnd, idx);
       scene.add(mesh);
       trackSegments.push({ index: idx, zStart, zEnd, mesh });
     }
-    minGeneratedSeg = -BACK_SEGMENTS;
-    maxGeneratedSeg = NUM_SEGMENTS - BACK_SEGMENTS - 1;
   }
 
   function updateHighway() {
     const currentSegIdx = Math.floor(-state.z / SEGMENT_LEN);
+    const fwdCount = getForwardSegmentsCount();
 
-    while (maxGeneratedSeg < currentSegIdx + (NUM_SEGMENTS - BACK_SEGMENTS - 1)) {
+    while (maxGeneratedSeg < currentSegIdx + fwdCount - 1) {
       maxGeneratedSeg++;
       const zStart = -maxGeneratedSeg * SEGMENT_LEN;
       const zEnd = -(maxGeneratedSeg + 1) * SEGMENT_LEN;
@@ -1152,7 +966,7 @@
       minGeneratedSeg = old.index + 1;
     }
 
-    while (trackSegments.length > 0 && trackSegments[trackSegments.length - 1].index > currentSegIdx + NUM_SEGMENTS) {
+    while (trackSegments.length > 0 && trackSegments[trackSegments.length - 1].index > currentSegIdx + fwdCount + 1) {
       const old = trackSegments.pop();
       scene.remove(old.mesh);
       maxGeneratedSeg = old.index - 1;
@@ -1201,20 +1015,18 @@
     return new THREE.Points(geo, mat);
   }
 
-  const snowNear = createSnowLayer(650, 0.085, 22, 32);
-  const snowFar = createSnowLayer(900, 0.13, 52, 62);
+  const snowNear = createSnowLayer(520, 0.085, 22, 32);
+  const snowFar = createSnowLayer(700, 0.13, 52, 62);
   scene.add(snowNear);
   scene.add(snowFar);
 
   // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 ---
   const carGroup = new THREE.Group();
   carGroup.add(carFillLight);
-  carGroup.add(cabinLight);
   carGroup.add(headlightLeft);
   carGroup.add(headlightLeft.target);
   carGroup.add(headlightRight);
   carGroup.add(headlightRight.target);
-  carGroup.add(fogGlowLight);
   scene.add(carGroup);
 
   const wheelSpinGroup = new THREE.Group();
@@ -1273,7 +1085,7 @@
       const steerHolder = new THREE.Group();
       steerHolder.position.set(wx, wy, wz);
       const wheel = new THREE.Group();
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 20), tireMat);
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 16), tireMat);
       tire.rotation.z = Math.PI / 2;
       const disk = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.50, 0.08), rimMat);
       wheel.add(tire, disk);
@@ -1307,14 +1119,11 @@
     rollingWheelNodes.length = 0;
     frontSteerNodes.length = 0;
 
+    const rawWheels = [];
     let meshCount = 0;
+
     model.traverse((child) => {
       const lowerName = (child.name || '').toLowerCase();
-
-      if (lowerName.startsWith('susp_lf') || lowerName.startsWith('susp_rf')) {
-        child.rotation.order = 'YXZ';
-        frontSteerNodes.push(child);
-      }
 
       if (
         lowerName.startsWith('wheel_lf') ||
@@ -1322,8 +1131,10 @@
         lowerName.startsWith('wheel_rf') ||
         lowerName.startsWith('wheel_rr')
       ) {
-        child.rotation.order = 'YXZ';
-        rollingWheelNodes.push(child);
+        rawWheels.push({
+          node: child,
+          isFront: lowerName.startsWith('wheel_lf') || lowerName.startsWith('wheel_rf')
+        });
       }
 
       if (lowerName === 'wheelspingroup' || lowerName.includes('steering')) {
@@ -1371,6 +1182,38 @@
       modelPivot.rotation.y = Math.PI;
       modelPivot.add(model);
       carGroup.add(modelPivot);
+
+      carGroup.updateMatrixWorld(true);
+
+      // Центруем каждое колесо в локальных координатах его родителя, чтобы оно крутилось строго вокруг своей ступицы
+      rawWheels.forEach(({ node, isFront }) => {
+        const parent = node.parent;
+        if (!parent) return;
+
+        const wBox = new THREE.Box3().setFromObject(node);
+        const wCenterWorld = new THREE.Vector3();
+        wBox.getCenter(wCenterWorld);
+        const wCenterLocal = parent.worldToLocal(wCenterWorld.clone());
+
+        const steerPivot = new THREE.Group();
+        steerPivot.position.copy(wCenterLocal);
+        steerPivot.rotation.order = 'YXZ';
+
+        const spinPivot = new THREE.Group();
+        spinPivot.rotation.order = 'YXZ';
+
+        parent.add(steerPivot);
+        steerPivot.add(spinPivot);
+
+        parent.remove(node);
+        node.position.sub(wCenterLocal);
+        spinPivot.add(node);
+
+        rollingWheelNodes.push(spinPivot);
+        if (isFront) {
+          frontSteerNodes.push(steerPivot);
+        }
+      });
     }
   }
 
@@ -1396,34 +1239,19 @@
     tryLoadModel(0);
   }
 
-  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO ---
+  // --- НАТИВНЫЙ ЗВУК MERCEDES-AMG V8 4.0 BI-TURBO (БЕЗ SCRIPTPROCESSOR — НОЛЬ ХРИПОВ И ТРЕСКА) ---
   let audioCtx = null;
   let masterEngineGain = null;
+  let subOsc = null;
+  let mainOsc = null;
+  let growlOsc = null;
+  let lfoOsc = null;
+  let lfoGain = null;
   let exhaustFilter = null;
-  let mufflerResonance = null;
   let turboGain = null;
   let turboFilter = null;
   let tireNoiseGain = null;
   let tireFilter = null;
-
-  let v8Phase = 0;
-  let v8SubPhase = 0;
-  let v8CylinderIdx = 0;
-  let v8PulseEnv = 0;
-  let v8SubEnv = 0;
-  let v8RumbleNoise = 0;
-  let v8LowNoise = 0;
-  const crossPlaneIntervals = [0.85, 1.15, 0.91, 1.09, 0.87, 1.13, 0.93, 1.07];
-
-  function makeExhaustSaturationCurve(amount) {
-    const nSamples = 44100;
-    const curve = new Float32Array(nSamples);
-    for (let i = 0; i < nSamples; ++i) {
-      const x = (i * 2) / nSamples - 1;
-      curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
-    }
-    return curve;
-  }
 
   function initAudio() {
     if (audioCtx || !state.soundEnabled) return;
@@ -1434,75 +1262,68 @@
     masterEngineGain = audioCtx.createGain();
     masterEngineGain.gain.value = 0.0;
 
-    const bufferSize = 1024;
-    const v8Node = audioCtx.createScriptProcessor(bufferSize, 0, 1);
-    const sr = audioCtx.sampleRate;
+    // 1. Суб-бас V8 (октава ниже основного тона)
+    subOsc = audioCtx.createOscillator();
+    subOsc.type = 'sine';
+    subOsc.frequency.value = 32;
 
-    v8Node.onaudioprocess = (e) => {
-      const out = e.outputBuffer.getChannelData(0);
-      const rpm = state.rpm;
-      const rpmNorm = Math.min(1, Math.max(0, (rpm - 800) / 6400));
-      const load = Math.max(state.throttle, state.gear === 'R' ? 0.6 : 0);
-      const baseFiringHz = (rpm / 60) * 4;
+    const subGain = audioCtx.createGain();
+    subGain.gain.value = 0.65;
 
-      for (let i = 0; i < bufferSize; i++) {
-        const interval = crossPlaneIntervals[v8CylinderIdx];
-        const step = (baseFiringHz / interval) / sr;
-        v8Phase += step;
-        v8SubPhase += step * 0.5;
-        if (v8SubPhase >= 1.0) v8SubPhase -= 1.0;
+    // 2. Основной баритон выхлопа (пила через низкий фильтр)
+    mainOsc = audioCtx.createOscillator();
+    mainOsc.type = 'sawtooth';
+    mainOsc.frequency.value = 64;
 
-        if (v8Phase >= 1.0) {
-          v8Phase -= 1.0;
-          v8CylinderIdx = (v8CylinderIdx + 1) & 7;
-          const cylVar = 0.86 + ((v8CylinderIdx * 37) % 10) * 0.028;
-          v8PulseEnv = cylVar;
-          v8SubEnv = 1.0;
-        }
+    const mainGain = audioCtx.createGain();
+    mainGain.gain.value = 0.42;
 
-        const decayRate = 13.5 + rpmNorm * 11.0;
-        v8PulseEnv *= Math.exp(-decayRate / sr);
-        v8SubEnv *= Math.exp(-(decayRate * 0.55) / sr);
+    // 3. Рык второго ряда цилиндров (лёгкая расстройка для эффекта Cross-Plane V8)
+    growlOsc = audioCtx.createOscillator();
+    growlOsc.type = 'triangle';
+    growlOsc.frequency.value = 96;
 
-        const white = Math.random() * 2 - 1;
-        v8RumbleNoise = v8RumbleNoise * 0.84 + white * 0.16;
-        v8LowNoise = v8LowNoise * 0.94 + v8RumbleNoise * 0.06;
+    const growlGain = audioCtx.createGain();
+    growlGain.gain.value = 0.35;
 
-        const deepOctave = Math.sin(v8SubPhase * Math.PI * 2) * (0.55 + load * 0.45) * (0.5 + v8SubEnv * 0.5);
-        const primaryPulse = Math.sin(v8Phase * Math.PI * 2) * (0.42 + v8PulseEnv * 0.58) * 0.85;
-        const chestPunch = Math.sin(v8Phase * Math.PI * 4) * load * 0.34 * (1 - rpmNorm * 0.35);
-        const exhaustAir = v8LowNoise * (0.28 + load * 0.62) + v8RumbleNoise * v8PulseEnv * (0.35 + load * 0.45);
+    // 4. LFO-пульсация выхлопа (бульканье V8 на холостых и под нагрузкой)
+    lfoOsc = audioCtx.createOscillator();
+    lfoOsc.type = 'sine';
+    lfoOsc.frequency.value = 16;
 
-        out[i] = (deepOctave * 0.95 + primaryPulse + chestPunch + exhaustAir) * 0.85;
-      }
-    };
-
-    const subBoost = audioCtx.createBiquadFilter();
-    subBoost.type = 'lowshelf';
-    subBoost.frequency.value = 110;
-    subBoost.gain.value = 13.0;
-
-    mufflerResonance = audioCtx.createBiquadFilter();
-    mufflerResonance.type = 'peaking';
-    mufflerResonance.frequency.value = 155;
-    mufflerResonance.Q.value = 2.0;
-    mufflerResonance.gain.value = 9.5;
+    lfoGain = audioCtx.createGain();
+    lfoGain.gain.value = 18;
+    lfoOsc.connect(lfoGain);
 
     exhaustFilter = audioCtx.createBiquadFilter();
     exhaustFilter.type = 'lowpass';
-    exhaustFilter.frequency.value = 340;
-    exhaustFilter.Q.value = 1.4;
+    exhaustFilter.frequency.value = 210;
+    exhaustFilter.Q.value = 2.8;
+    lfoGain.connect(exhaustFilter.frequency);
 
-    const shaper = audioCtx.createWaveShaper();
-    shaper.curve = makeExhaustSaturationCurve(3.1);
+    const bassBoost = audioCtx.createBiquadFilter();
+    bassBoost.type = 'lowshelf';
+    bassBoost.frequency.value = 115;
+    bassBoost.gain.value = 11.0;
 
-    v8Node.connect(subBoost);
-    subBoost.connect(mufflerResonance);
-    mufflerResonance.connect(exhaustFilter);
-    exhaustFilter.connect(shaper);
-    shaper.connect(masterEngineGain);
+    subOsc.connect(subGain);
+    mainOsc.connect(mainGain);
+    growlOsc.connect(growlGain);
+
+    subGain.connect(exhaustFilter);
+    mainGain.connect(exhaustFilter);
+    growlGain.connect(exhaustFilter);
+
+    exhaustFilter.connect(bassBoost);
+    bassBoost.connect(masterEngineGain);
     masterEngineGain.connect(audioCtx.destination);
 
+    subOsc.start();
+    mainOsc.start();
+    growlOsc.start();
+    lfoOsc.start();
+
+    // 5. Аппаратный буфер белого шума для турбин и снега под шинами
     const noiseLen = audioCtx.sampleRate * 2;
     const noiseBuf = audioCtx.createBuffer(1, noiseLen, audioCtx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -1514,8 +1335,8 @@
 
     turboFilter = audioCtx.createBiquadFilter();
     turboFilter.type = 'bandpass';
-    turboFilter.frequency.value = 2200;
-    turboFilter.Q.value = 9.5;
+    turboFilter.frequency.value = 2100;
+    turboFilter.Q.value = 8.5;
 
     turboGain = audioCtx.createGain();
     turboGain.gain.value = 0.0;
@@ -1531,10 +1352,11 @@
 
     tireFilter = audioCtx.createBiquadFilter();
     tireFilter.type = 'lowpass';
-    tireFilter.frequency.value = 420;
+    tireFilter.frequency.value = 380;
 
     tireNoiseGain = audioCtx.createGain();
     tireNoiseGain.gain.value = 0.0;
+
     tireSrc.connect(tireFilter);
     tireFilter.connect(tireNoiseGain);
     tireNoiseGain.connect(audioCtx.destination);
@@ -1548,59 +1370,40 @@
     if (!audioCtx || !state.soundEnabled) return;
     const now = audioCtx.currentTime;
 
-    const pops = 2 + Math.floor(Math.random() * 3);
-    for (let p = 0; p < pops; p++) {
-      const startAt = now + 0.04 + p * (0.075 + Math.random() * 0.04);
-      const bufSize = Math.floor(audioCtx.sampleRate * 0.16);
-      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < bufSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.03));
-      }
-      const noise = audioCtx.createBufferSource();
-      noise.buffer = buf;
+    for (let p = 0; p < 3; p++) {
+      const startAt = now + 0.03 + p * 0.085;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(145 - p * 15, startAt);
+      osc.frequency.exponentialRampToValueAtTime(42, startAt + 0.14);
 
-      const lp = audioCtx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 340 + Math.random() * 180;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.32, startAt);
+      g.gain.exponentialRampToValueAtTime(0.001, startAt + 0.15);
 
-      const popGain = audioCtx.createGain();
-      popGain.gain.setValueAtTime(0.62, startAt);
-      popGain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.16);
-
-      noise.connect(lp);
-      lp.connect(popGain);
-      popGain.connect(audioCtx.destination);
-      noise.start(startAt);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + 0.16);
     }
   }
 
   function triggerBlowoff() {
     if (!audioCtx || !state.soundEnabled) return;
     const now = audioCtx.currentTime;
-    const bufSize = Math.floor(audioCtx.sampleRate * 0.22);
-    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.055));
-    }
-    const src = audioCtx.createBufferSource();
-    src.buffer = buf;
-
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(2600, now);
-    bp.frequency.exponentialRampToValueAtTime(1100, now + 0.22);
-    bp.Q.value = 3.2;
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(2400, now);
+    osc.frequency.exponentialRampToValueAtTime(950, now + 0.18);
 
     const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.14, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    g.gain.setValueAtTime(0.06, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
 
-    src.connect(bp);
-    bp.connect(g);
+    osc.connect(g);
     g.connect(audioCtx.destination);
-    src.start(now);
+    osc.start(now);
+    osc.stop(now + 0.2);
   }
 
   function updateAudio() {
@@ -1608,29 +1411,38 @@
     const load = Math.max(state.throttle, state.gear === 'R' ? 0.65 : 0);
 
     if (!audioCtx || !state.soundEnabled || state.paused) {
-      if (masterEngineGain) masterEngineGain.gain.value = 0;
-      if (turboGain) turboGain.gain.value = 0;
-      if (tireNoiseGain) tireNoiseGain.gain.value = 0;
+      if (masterEngineGain) masterEngineGain.gain.setTargetAtTime(0, audioCtx ? audioCtx.currentTime : 0, 0.03);
+      if (turboGain) turboGain.gain.setTargetAtTime(0, audioCtx ? audioCtx.currentTime : 0, 0.03);
+      if (tireNoiseGain) tireNoiseGain.gain.setTargetAtTime(0, audioCtx ? audioCtx.currentTime : 0, 0.03);
       return;
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
-    const filterFreq = 260 + rpmNorm * 440 + load * 240;
-    exhaustFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
-    mufflerResonance.frequency.setTargetAtTime(125 + rpmNorm * 135, audioCtx.currentTime, 0.05);
+    const now = audioCtx.currentTime;
+    // Частота вспышек V8 (от 28 Гц на холостых до ~185 Гц на отсечке)
+    const baseHz = 28 + rpmNorm * 145;
+    subOsc.frequency.setTargetAtTime(baseHz * 0.5, now, 0.03);
+    mainOsc.frequency.setTargetAtTime(baseHz, now, 0.03);
+    growlOsc.frequency.setTargetAtTime(baseHz * 1.49, now, 0.03);
 
-    const engineVol = 0.50 + load * 0.32 + rpmNorm * 0.22;
-    masterEngineGain.gain.setTargetAtTime(engineVol, audioCtx.currentTime, 0.04);
+    lfoOsc.frequency.setTargetAtTime(12 + rpmNorm * 32, now, 0.04);
+    lfoGain.gain.setTargetAtTime(24 + load * 38, now, 0.04);
 
-    const boostAmount = load * Math.max(0, rpmNorm - 0.18);
-    turboFilter.frequency.setTargetAtTime(1900 + rpmNorm * 2100, audioCtx.currentTime, 0.06);
-    turboGain.gain.setTargetAtTime(boostAmount * 0.055, audioCtx.currentTime, 0.06);
+    const filterFreq = 185 + rpmNorm * 380 + load * 220;
+    exhaustFilter.frequency.setTargetAtTime(filterFreq, now, 0.04);
+
+    const engineVol = 0.36 + load * 0.24 + rpmNorm * 0.16;
+    masterEngineGain.gain.setTargetAtTime(engineVol, now, 0.04);
+
+    const boostAmount = load * Math.max(0, rpmNorm - 0.2);
+    turboFilter.frequency.setTargetAtTime(1800 + rpmNorm * 1900, now, 0.05);
+    turboGain.gain.setTargetAtTime(boostAmount * 0.045, now, 0.05);
 
     const speedNorm = Math.min(1, Math.abs(state.speed) / 42);
-    const driftSlip = Math.min(1, Math.abs(state.driftAngle) * 1.6);
-    tireFilter.frequency.setTargetAtTime(360 + driftSlip * 260, audioCtx.currentTime, 0.05);
-    const tireVol = speedNorm * (0.03 + state.snowDepth * 0.09 + driftSlip * 0.12);
-    tireNoiseGain.gain.setTargetAtTime(tireVol, audioCtx.currentTime, 0.05);
+    const driftSlip = Math.min(1, Math.abs(state.driftAngle) * 1.5);
+    tireFilter.frequency.setTargetAtTime(340 + driftSlip * 240, now, 0.05);
+    const tireVol = speedNorm * (0.025 + state.snowDepth * 0.08 + driftSlip * 0.10);
+    tireNoiseGain.gain.setTargetAtTime(tireVol, now, 0.05);
   }
 
   // --- КНОПКА ПЕРЕКЛЮЧЕНИЯ КАМЕРЫ: 1-Е ЛИЦО / 3-Е ЛИЦО ---
@@ -1674,7 +1486,7 @@
   }
   setupCameraToggleButton();
 
-  // --- УПРАВЛЕНИЕ, ВКЛАДКА "НАСТРОИТЬ", АВТОСОХРАНЕНИЕ И РЕСТАРТ ---
+  // --- УПРАВЛЕНИЕ, ВКЛАДКА "НАСТРОИТЬ" (С ДАЛЬНОСТЬЮ ПРОРИСОВКИ 100–1000 М) И РЕСТАРТ ---
   function bindHoldButton(id, key) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1696,6 +1508,52 @@
   bindHoldButton('btnGas', 'gas');
   bindHoldButton('btnBrake', 'brake');
   bindHoldButton('btnHandbrake', 'handbrake');
+
+  function applyDrawDistance(meters) {
+    const clamped = Math.max(100, Math.min(1000, Math.round(meters)));
+    state.drawDist = clamped;
+    camera.far = clamped;
+    camera.updateProjectionMatrix();
+
+    // Подстраиваем плотность тумана под дальность прорисовки, чтобы горизонт таял естественно
+    const fogDensity = Math.max(0.0022, Math.min(0.018, 2.55 / clamped));
+    if (scene.fog) {
+      scene.fog.density = state.isNight ? fogDensity : fogDensity * 0.78;
+    }
+
+    const lbl = document.getElementById('valDrawDist');
+    if (lbl) lbl.textContent = `${clamped} м`;
+    const slider = document.getElementById('drawDistSlider');
+    if (slider) slider.value = clamped;
+  }
+
+  // Автоматически добавляем ползунок «Дальность прорисовки (100–1000 м)» во вкладку графики/настроек
+  function injectDrawDistanceControl() {
+    if (document.getElementById('drawDistSlider')) return;
+    const gfxGroup = document.getElementById('gfxGroup');
+    const container = gfxGroup ? gfxGroup.parentElement : document.getElementById('cockpitDrawer');
+    if (!container) return;
+
+    const row = document.createElement('div');
+    row.style.marginTop = '12px';
+    row.style.paddingTop = '10px';
+    row.style.borderTop = '1px solid rgba(255,255,255,0.08)';
+    row.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;color:#e2e8f0;">
+        <span>Дальность прорисовки</span>
+        <span id="valDrawDist" style="font-weight:700;color:#38bdf8;">${state.drawDist} м</span>
+      </div>
+      <input id="drawDistSlider" type="range" min="100" max="1000" step="20" value="${state.drawDist}" style="width:100%;accent-color:#38bdf8;">
+    `;
+    container.appendChild(row);
+
+    const slider = row.querySelector('#drawDistSlider');
+    slider.addEventListener('input', () => {
+      applyDrawDistance(parseFloat(slider.value));
+      saveSettings();
+    });
+  }
+  injectDrawDistanceControl();
 
   const sliderValueMap = {
     seatX: ['valSeatX', (v) => v.toFixed(2)],
@@ -1790,31 +1648,26 @@
     const dpr = window.devicePixelRatio || 1;
     if (preset === 'min') {
       renderer.setPixelRatio(0.85);
-      camera.far = 210;
       snowNear.visible = false;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'med') {
-      renderer.setPixelRatio(1.1);
-      camera.far = 280;
+      renderer.setPixelRatio(1.0);
       snowNear.visible = state.snowHeavy;
       snowFar.visible = false;
     } else if (preset === 'high') {
-      renderer.setPixelRatio(Math.min(dpr, 1.75));
-      camera.far = 400;
+      renderer.setPixelRatio(Math.min(dpr, 1.35));
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'max') {
-      renderer.setPixelRatio(Math.min(dpr, 2.25));
-      camera.far = 480;
+      renderer.setPixelRatio(Math.min(dpr, 1.75));
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'ultra') {
-      renderer.setPixelRatio(Math.min(dpr, 3.0));
-      camera.far = 560;
+      renderer.setPixelRatio(Math.min(dpr, 2.0));
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     }
-    camera.updateProjectionMatrix();
+    applyDrawDistance(state.drawDist);
   }
 
   function applyAtmosphere() {
@@ -1826,26 +1679,21 @@
     if (state.isNight) {
       scene.background = skyNightTex;
       scene.fog.color = fogColorNight.clone();
-      scene.fog.density = 0.0064;
-      hemiLight.intensity = 0.95;
-      dirLight.intensity = 0.85;
-      carFillLight.intensity = 1.35;
-      cabinLight.intensity = 0.85;
-      headlightLeft.intensity = 13.5;
-      headlightRight.intensity = 13.5;
-      fogGlowLight.intensity = 2.8;
+      hemiLight.intensity = 1.0;
+      dirLight.intensity = 0.9;
+      carFillLight.intensity = 1.25;
+      headlightLeft.intensity = 12.0;
+      headlightRight.intensity = 12.0;
     } else {
       scene.background = skyDayTex;
       scene.fog.color = fogColorDay.clone();
-      scene.fog.density = 0.0046;
       hemiLight.intensity = 1.45;
       dirLight.intensity = 1.55;
-      carFillLight.intensity = 0.55;
-      cabinLight.intensity = 0.65;
+      carFillLight.intensity = 0.5;
       headlightLeft.intensity = 0;
       headlightRight.intensity = 0;
-      fogGlowLight.intensity = 0;
     }
+    applyDrawDistance(state.drawDist);
   }
 
   document.getElementById('btnDayNight').addEventListener('click', () => {
@@ -1957,7 +1805,7 @@
     state.soundEnabled = val === 'on';
   });
 
-  // --- ФИЗИКА КАК В CAR PARKING MULTIPLAYER (ЧЁТКИЙ РУЛЬ + УПРАВЛЯЕМЫЙ ДРИФТ) ---
+  // --- ФИЗИКА КАК В CAR PARKING MULTIPLAYER ---
   const camLocalOffset = new THREE.Vector3();
   const camWorldPos = new THREE.Vector3();
   const camTargetPos = new THREE.Vector3();
@@ -1996,7 +1844,6 @@
     let forwardSpeed = state.vx * fwdX + state.vz * fwdZ;
     let lateralSpeed = state.vx * rightX + state.vz * rightZ;
 
-    // АКПП 8 передач + R
     if (state.brake > 0 && forwardSpeed <= 0.8 && state.throttle === 0) {
       state.gear = 'R';
     } else if (state.gear === 'R' && (state.throttle > 0 || forwardSpeed > 1.2)) {
@@ -2064,7 +1911,6 @@
     forwardSpeed -= drag * dt;
     if (forwardSpeed > 84.0) forwardSpeed = 84.0;
 
-    // --- ПОВОРОТ И ДРИФТ КАК В CAR PARKING MULTIPLAYER ---
     const absFwd = Math.abs(forwardSpeed);
     const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
 
