@@ -1,14 +1,13 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   1-е и 3-е лицо, настоящая модель mercedes-benz_amg_e63_brabus_800 2.glb,
-   басовый звук V8 Cross-Plane AMG без писка, полная карта спереди и сзади,
-   сочные АЗС «Роснефть» и дома, зимний дрифт.
+   1-е и 3-е лицо, гарантированная видимость E63 (GLB + встроенный кузов/салон),
+   сочный звук V8 Cross-Plane на холостых и на полном газу, полная карта 360°.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v17';
+  const STORAGE_KEY = 'minus34_rally_settings_v18';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -265,7 +264,7 @@
   dirLight.position.set(45, 70, 30);
   scene.add(dirLight);
 
-  const cabinLight = new THREE.PointLight(0xffdcb8, 0.62, 2.5);
+  const cabinLight = new THREE.PointLight(0xffdcb8, 0.72, 2.6);
   cabinLight.position.set(-0.20, 1.24, -0.35);
 
   const headlightLeft = new THREE.SpotLight(0xffc978, 13.5, 175, Math.PI / 3.0, 0.52, 0.78);
@@ -539,7 +538,6 @@
     }
     return new THREE.CanvasTexture(c);
   }
-
   const roadTex = createWinterRoadTexture();
   const snowTex = createSnowGroundTexture();
   const speedLimitTex = createSignTexture('#ffffff', '#dc2626', '90', '');
@@ -1143,8 +1141,7 @@
   const snowFar = createSnowLayer(900, 0.13, 52, 62);
   scene.add(snowNear);
   scene.add(snowFar);
-
-  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (ТВОЙ НАСТОЯЩИЙ .GLB) ---
+  // --- АВТОМОБИЛЬ MERCEDES-AMG E63 BRABUS 800 (100% ВИДИМЫЙ КУЗОВ И САЛОН) ---
   const carGroup = new THREE.Group();
   carGroup.add(cabinLight);
   carGroup.add(headlightLeft);
@@ -1157,10 +1154,141 @@
   const wheelSpinGroup = new THREE.Group();
   let rpmArrowNode = null;
 
+  function createBuiltInE63() {
+    const car = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.30, metalness: 0.78, side: THREE.DoubleSide });
+    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x222936, roughness: 0.38, metalness: 0.45, side: THREE.DoubleSide });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x181c26, roughness: 0.72, side: THREE.DoubleSide });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1524, roughness: 0.12, metalness: 0.85, transparent: true, opacity: 0.28, side: THREE.DoubleSide });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.9 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x121418, roughness: 0.88 });
+
+    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.56, 4.92), bodyMat);
+    lowerBody.position.set(0, 0.54, 0);
+    car.add(lowerBody);
+
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.10, 1.55), bodyMat);
+    hood.position.set(0, 0.84, -1.52);
+    hood.rotation.x = 0.05;
+    car.add(hood);
+
+    const powerDome = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.07, 1.25), carbonMat);
+    powerDome.position.set(0, 0.90, -1.48);
+    powerDome.rotation.x = 0.05;
+    car.add(powerDome);
+
+    const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.14, 1.05), bodyMat);
+    trunk.position.set(0, 0.86, 1.88);
+    car.add(trunk);
+
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.06, 0.22), carbonMat);
+    spoiler.position.set(0, 0.96, 2.34);
+    car.add(spoiler);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.07, 1.75), bodyMat);
+    roof.position.set(0, 1.46, 0.18);
+    car.add(roof);
+
+    const pillars = [
+      [-0.76, 1.16, -0.68, -0.58],
+      [0.76, 1.16, -0.68, -0.58],
+      [-0.76, 1.16, 1.08, 0.55],
+      [0.76, 1.16, 1.08, 0.55]
+    ];
+    pillars.forEach(([px, py, pz, rx]) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.10), leatherMat);
+      pillar.position.set(px, py, pz);
+      pillar.rotation.x = rx;
+      car.add(pillar);
+    });
+
+    const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.72), glassMat);
+    windshield.position.set(0, 1.16, -0.68);
+    windshield.rotation.x = -0.58;
+    car.add(windshield);
+
+    const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 0.68), glassMat);
+    rearGlass.position.set(0, 1.16, 1.08);
+    rearGlass.rotation.x = 0.55;
+    car.add(rearGlass);
+
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.34, 0.62), leatherMat);
+    dash.position.set(0, 0.80, -0.78);
+    car.add(dash);
+
+    const mbux = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.18, 0.04), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    mbux.position.set(-0.14, 1.01, -0.68);
+    mbux.rotation.x = -0.12;
+    car.add(mbux);
+
+    const steerPivot = new THREE.Group();
+    steerPivot.position.set(-0.37, 0.93, -0.50);
+    steerPivot.rotation.x = -0.32;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 10, 28), leatherMat);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 14), carbonMat);
+    hub.rotation.x = Math.PI / 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.028, 0.02), rimMat);
+    steerPivot.add(rim, hub, spoke);
+    car.add(steerPivot);
+    wheelSpinGroup.userData.targetNode = steerPivot;
+
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.32, 0.08), carbonMat);
+    grille.position.set(0, 0.56, -2.45);
+    car.add(grille);
+
+    [-0.68, 0.68].forEach((lx) => {
+      const headL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      headL.position.set(lx, 0.64, -2.45);
+      car.add(headL);
+
+      const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      tailL.position.set(lx, 0.72, 2.45);
+      car.add(tailL);
+    });
+
+    const wheelCoords = [
+      [-0.88, 0.36, -1.52],
+      [0.88, 0.36, -1.52],
+      [-0.88, 0.36, 1.52],
+      [0.88, 0.36, 1.52]
+    ];
+    wheelCoords.forEach(([wx, wy, wz]) => {
+      const wheel = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 20), tireMat);
+      tire.rotation.z = Math.PI / 2;
+      const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.29, 16), rimMat);
+      disk.rotation.z = Math.PI / 2;
+      wheel.add(tire, disk);
+      wheel.position.set(wx, wy, wz);
+      car.add(wheel);
+    });
+
+    return car;
+  }
+
+  const builtInCar = createBuiltInE63();
+  carGroup.add(builtInCar);
+  state.e63Loaded = true;
+  updateModelStatus();
+
   function setupLoadedE63(gltf) {
     const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z);
+    if (maxDim > 0.01) {
+      model.scale.setScalar(4.98 / maxDim);
+    }
+    const scaledBox = new THREE.Box3().setFromObject(model);
+    const center = new THREE.Vector3();
+    scaledBox.getCenter(center);
+    model.position.set(-center.x, -scaledBox.min.y, -center.z);
+
+    let meshCount = 0;
     model.traverse((child) => {
       if (child.isMesh) {
+        meshCount++;
         child.frustumCulled = false;
         child.visible = true;
         const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -1179,7 +1307,6 @@
       }
       const lowerName = (child.name || '').toLowerCase();
       if (lowerName === 'wheelspingroup' || lowerName.includes('steering')) {
-        child.add(wheelSpinGroup);
         wheelSpinGroup.userData.targetNode = child;
       }
       if (lowerName.includes('arrow_rpm') || lowerName.includes('tach')) {
@@ -1187,24 +1314,23 @@
       }
     });
 
-    carGroup.add(model);
-    state.e63Loaded = true;
-    updateModelStatus();
+    if (meshCount > 0) {
+      builtInCar.visible = false;
+      carGroup.add(model);
+    }
   }
 
   if (typeof THREE.GLTFLoader !== 'undefined') {
     const loader = new THREE.GLTFLoader();
     const modelCandidates = [
-      encodeURI('mercedes-benz_amg_e63_brabus_800 2.glb'),
+      './mercedes-benz_amg_e63_brabus_800%202.glb',
+      './mercedes-benz_amg_e63_brabus_800 2.glb',
+      './e63.glb',
       'e63.glb'
     ];
 
     const tryLoadModel = (idx) => {
-      if (idx >= modelCandidates.length) {
-        state.e63Loaded = true;
-        updateModelStatus();
-        return;
-      }
+      if (idx >= modelCandidates.length) return;
       loader.load(
         modelCandidates[idx],
         setupLoadedE63,
@@ -1215,7 +1341,8 @@
 
     tryLoadModel(0);
   }
-  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO (БЕЗ ПИСКА) ---
+
+  // --- ФИЗИЧЕСКАЯ МОДЕЛЬ ЗВУКА MERCEDES-AMG V8 4.0 BI-TURBO ---
   let audioCtx = null;
   let masterEngineGain = null;
   let exhaustFilter = null;
@@ -1256,7 +1383,8 @@
     v8Node.onaudioprocess = (e) => {
       const out = e.outputBuffer.getChannelData(0);
       const rpm = state.rpm;
-      const load = Math.max(state.throttle, state.gear === 'R' ? 0.55 : 0);
+      const rpmNorm = Math.min(1, Math.max(0, (rpm - 800) / 6400));
+      const load = Math.max(state.throttle, state.gear === 'R' ? 0.6 : 0);
       const baseFiringHz = (rpm / 60) * 4;
 
       for (let i = 0; i < bufferSize; i++) {
@@ -1271,16 +1399,17 @@
           v8SubEnv = 1.0;
         }
 
-        const decayRate = 18.0 + (rpm / 7200) * 26.0;
+        const decayRate = 14.0 + rpmNorm * 14.0;
         v8PulseEnv *= Math.exp(-decayRate / sr);
-        v8SubEnv *= Math.exp(-(decayRate * 0.65) / sr);
+        v8SubEnv *= Math.exp(-(decayRate * 0.6) / sr);
 
         const white = Math.random() * 2 - 1;
         v8RumbleNoise = v8RumbleNoise * 0.82 + white * 0.18;
 
-        const subThump = Math.sin(v8Phase * Math.PI * 2) * v8SubEnv * 0.78;
-        const bark = (v8PulseEnv * 0.88 + v8RumbleNoise * v8PulseEnv * (0.45 + load * 0.55));
-        out[i] = (subThump + bark) * 0.92;
+        const subThump = Math.sin(v8Phase * Math.PI * 2) * (0.45 + v8SubEnv * 0.55) * 0.85;
+        const revGrowl = Math.sin(v8Phase * Math.PI * 4) * (0.25 + load * 0.45) * rpmNorm;
+        const bark = v8PulseEnv * 0.92 + v8RumbleNoise * (0.18 + v8PulseEnv * (0.45 + load * 0.55));
+        out[i] = (subThump + bark + revGrowl) * 0.95;
       }
     };
 
@@ -1301,7 +1430,7 @@
     exhaustFilter.Q.value = 1.6;
 
     const shaper = audioCtx.createWaveShaper();
-    shaper.curve = makeExhaustSaturationCurve(2.4);
+    shaper.curve = makeExhaustSaturationCurve(2.5);
 
     v8Node.connect(bassShelf);
     bassShelf.connect(mufflerResonance);
@@ -1376,11 +1505,11 @@
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
-    const filterFreq = 260 + rpmNorm * 950 + load * 520;
+    const filterFreq = 280 + rpmNorm * 1050 + load * 580;
     exhaustFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.04);
-    mufflerResonance.frequency.setTargetAtTime(135 + rpmNorm * 145, audioCtx.currentTime, 0.05);
+    mufflerResonance.frequency.setTargetAtTime(135 + rpmNorm * 155, audioCtx.currentTime, 0.05);
 
-    const engineVol = 0.44 + load * 0.32 + rpmNorm * 0.24;
+    const engineVol = 0.46 + load * 0.34 + rpmNorm * 0.25;
     masterEngineGain.gain.setTargetAtTime(engineVol, audioCtx.currentTime, 0.04);
 
     const speedNorm = Math.min(1, Math.abs(state.speed) / 42);
@@ -1586,7 +1715,7 @@
       scene.fog.density = 0.0064;
       hemiLight.intensity = 0.62;
       dirLight.intensity = 0.48;
-      cabinLight.intensity = 0.62;
+      cabinLight.intensity = 0.72;
       headlightLeft.intensity = 13.5;
       headlightRight.intensity = 13.5;
       fogGlowLight.intensity = 2.8;
