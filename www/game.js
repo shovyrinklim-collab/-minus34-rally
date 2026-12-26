@@ -1,13 +1,14 @@
 /* ==========================================================================
    -34° RALLY — MERCEDES-AMG E63 BRABUS 800
-   Бесконечная зимняя 3D-трасса (-34°) с автоматическим тайлингом сегментов,
-   светом фар, снегопадом, Raycast-физикой по рельефу и звуком V8 Biturbo.
+   Реалистичная бесконечная зимняя магистраль (-34°) с накатанными колеями,
+   придорожными АЗС (заправками), фонарями, отбойниками с катафотами,
+   ЛЭП, заснеженным лесом, физикой сугробов и звуком V8 Biturbo.
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'minus34_rally_settings_v10';
+  const STORAGE_KEY = 'minus34_rally_settings_v11';
 
   const defaultSettings = {
     seatX: -0.37,
@@ -72,10 +73,6 @@
     y: 0,
     z: 0,
     heading: 0,
-    spawnX: 0,
-    spawnY: 0,
-    spawnZ: 0,
-    spawnHeading: 0,
     rpm: 950,
     gear: 1,
     throttle: 0,
@@ -84,8 +81,7 @@
     snowDepth: 0,
     distance: 0,
     elapsedTime: 0,
-    e63Loaded: false,
-    trackLoaded: false
+    e63Loaded: false
   };
 
   const controls = {
@@ -107,7 +103,7 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.06;
 
   const scene = new THREE.Scene();
 
@@ -119,14 +115,14 @@
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
     if (isNight) {
       grad.addColorStop(0.0, '#04070d');
-      grad.addColorStop(0.58, '#0c131f');
-      grad.addColorStop(0.90, '#182233');
-      grad.addColorStop(1.0, '#222e42');
+      grad.addColorStop(0.55, '#0b121e');
+      grad.addColorStop(0.88, '#162030');
+      grad.addColorStop(1.0, '#202c3f');
     } else {
-      grad.addColorStop(0.0, '#5f7d9c');
-      grad.addColorStop(0.50, '#92abc4');
-      grad.addColorStop(0.85, '#c2d3e3');
-      grad.addColorStop(1.0, '#d8e4f0');
+      grad.addColorStop(0.0, '#62809e');
+      grad.addColorStop(0.48, '#95aec7');
+      grad.addColorStop(0.84, '#c4d4e4');
+      grad.addColorStop(1.0, '#dce6f0');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
@@ -137,32 +133,32 @@
   const skyNightTex = createWinterSkyTexture(true);
   scene.background = skyNightTex;
 
-  const fogColorDay = new THREE.Color(0xc2d3e3);
-  const fogColorNight = new THREE.Color(0x0f1520);
-  scene.fog = new THREE.FogExp2(0x0f1520, 0.0085);
+  const fogColorDay = new THREE.Color(0xc4d4e4);
+  const fogColorNight = new THREE.Color(0x0d131d);
+  scene.fog = new THREE.FogExp2(0x0d131d, 0.0078);
 
-  const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.04, 340);
+  const camera = new THREE.PerspectiveCamera(state.camFov, window.innerWidth / window.innerHeight, 0.04, 380);
   camera.rotation.order = 'YXZ';
 
   // --- ОСВЕЩЕНИЕ И ФАРЫ MERCEDES-AMG E63 ---
-  const hemiLight = new THREE.HemisphereLight(0x7c93ad, 0x18202c, 0.65);
+  const hemiLight = new THREE.HemisphereLight(0x829ab5, 0x1a2230, 0.62);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xb8cde3, 0.55);
-  dirLight.position.set(45, 70, 30);
+  const dirLight = new THREE.DirectionalLight(0xc2d5e8, 0.52);
+  dirLight.position.set(50, 80, 40);
   scene.add(dirLight);
 
   const cabinLight = new THREE.PointLight(0xffdcb8, 0.48, 2.0);
   cabinLight.position.set(-0.20, 1.24, -0.35);
 
-  const headlightLeft = new THREE.SpotLight(0xffbe66, 12.0, 150, Math.PI / 3.0, 0.52, 0.78);
-  const headlightRight = new THREE.SpotLight(0xffbe66, 12.0, 150, Math.PI / 3.0, 0.52, 0.78);
+  const headlightLeft = new THREE.SpotLight(0xffc370, 14.0, 165, Math.PI / 3.1, 0.50, 0.75);
+  const headlightRight = new THREE.SpotLight(0xffc370, 14.0, 165, Math.PI / 3.1, 0.50, 0.75);
   headlightLeft.position.set(-0.68, 0.72, -1.9);
   headlightRight.position.set(0.68, 0.72, -1.9);
-  headlightLeft.target.position.set(-1.2, -0.5, -28);
-  headlightRight.target.position.set(1.2, -0.5, -28);
+  headlightLeft.target.position.set(-1.1, -0.5, -30);
+  headlightRight.target.position.set(1.1, -0.5, -30);
 
-  const fogGlowLight = new THREE.PointLight(0xffae4a, 2.6, 26, 1.4);
+  const fogGlowLight = new THREE.PointLight(0xffb14d, 2.8, 28, 1.4);
   fogGlowLight.position.set(0, 1.15, -6.5);
 
   function createSnowflakeTexture() {
@@ -179,210 +175,602 @@
   }
   const snowflakeTex = createSnowflakeTexture();
 
-  // --- ЗАГРУЗКА 3D-ТРАССЫ И БЕСКОНЕЧНЫЙ ТАЙЛИНГ СЕГМЕНТОВ ---
-  const loader = new THREE.GLTFLoader();
-  const trackMeshes = [];
-  const trackChunks = [];
-  let trackStepZ = 0;
+  // --- РЕАЛИСТИЧНЫЕ ТЕКСТУРЫ ЗИМНЕЙ МАГИСТРАЛИ И АЗС ---
+  function createHighwayRoadTexture() {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 1024;
+    const ctx = c.getContext('2d');
 
-  function loadFirstAvailable(paths, onSuccess, onFail) {
-    let idx = 0;
-    function tryNext() {
-      if (idx >= paths.length) {
-        if (onFail) onFail();
-        return;
-      }
-      const url = paths[idx++];
-      loader.load(
-        url,
-        (gltf) => onSuccess(gltf, url),
-        undefined,
-        () => tryNext()
+    // Базовый мокрый/подмёрзший тёмный асфальт
+    ctx.fillStyle = '#262b33';
+    ctx.fillRect(0, 0, 1024, 1024);
+
+    // Зернистость асфальта и наледи
+    for (let i = 0; i < 28000; i++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 1024;
+      const v = 32 + Math.floor(Math.random() * 48);
+      ctx.fillStyle = `rgb(${v},${v + 3},${v + 8})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+
+    // Снежная шуга по обочинам и разделительной полосе
+    const drawSnowBand = (cx, width, alpha) => {
+      const g = ctx.createLinearGradient(cx - width, 0, cx + width, 0);
+      g.addColorStop(0, 'rgba(225, 235, 245, 0)');
+      g.addColorStop(0.35, `rgba(225, 235, 245, ${alpha * 0.75})`);
+      g.addColorStop(0.5, `rgba(238, 244, 252, ${alpha})`);
+      g.addColorStop(0.65, `rgba(225, 235, 245, ${alpha * 0.75})`);
+      g.addColorStop(1, 'rgba(225, 235, 245, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - width, 0, width * 2, 1024);
+    };
+
+    // Левая и правая снежные обочины
+    drawSnowBand(45, 65, 0.95);
+    drawSnowBand(979, 65, 0.95);
+    // Снежный перемёт по центру между полосами
+    drawSnowBand(512, 58, 0.62);
+    // Лёгкая снежная каша между колеями каждой полосы
+    drawSnowBand(310, 36, 0.35);
+    drawSnowBand(714, 36, 0.35);
+
+    // Накатанные тёмные колеи от шин (блестящий влажный асфальт/чёрный лёд)
+    const drawTireTrack = (cx) => {
+      const g = ctx.createLinearGradient(cx - 28, 0, cx + 28, 0);
+      g.addColorStop(0, 'rgba(18, 21, 26, 0)');
+      g.addColorStop(0.5, 'rgba(15, 18, 23, 0.72)');
+      g.addColorStop(1, 'rgba(18, 21, 26, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - 28, 0, 56, 1024);
+    };
+    drawTireTrack(240);
+    drawTireTrack(380);
+    drawTireTrack(644);
+    drawTireTrack(784);
+
+    // Сплошные краевые линии разметки
+    ctx.fillStyle = 'rgba(220, 228, 236, 0.65)';
+    ctx.fillRect(96, 0, 10, 1024);
+    ctx.fillRect(918, 0, 10, 1024);
+
+    // Прерывистая осевая разметка
+    ctx.fillStyle = 'rgba(235, 240, 248, 0.75)';
+    for (let y = 32; y < 1024; y += 256) {
+      ctx.fillRect(506, y, 12, 128);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createSnowGroundTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#dce6f2';
+    ctx.fillRect(0, 0, 512, 512);
+
+    for (let i = 0; i < 14000; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const shade = 205 + Math.floor(Math.random() * 48);
+      ctx.fillStyle = `rgb(${shade}, ${shade + 6}, ${Math.min(255, shade + 14)})`;
+      ctx.fillRect(x, y, 3, 3);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(8, 12);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createGasPriceSignTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, 256, 512);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, 244, 500);
+
+    // Шапка АЗС
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(14, 14, 228, 74);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('АЗС -34°', 128, 62);
+
+    const fuels = [
+      { name: 'АИ-100', price: '76.90', color: '#f97316' },
+      { name: 'АИ-95', price: '61.40', color: '#22c55e' },
+      { name: 'АИ-92', price: '55.80', color: '#38bdf8' },
+      { name: 'ДТ ЗИМА', price: '68.50', color: '#eab308' }
+    ];
+
+    fuels.forEach((f, idx) => {
+      const y = 120 + idx * 92;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(20, y, 216, 74);
+      ctx.fillStyle = f.color;
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(f.name, 30, y + 30);
+
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 30px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(f.price, 224, y + 60);
+    });
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createRoadSignTexture(text, subText) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(12, 12, 488, 232);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, 256, 112);
+
+    ctx.font = 'bold 38px sans-serif';
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillText(subText, 256, 185);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  const roadTex = createHighwayRoadTexture();
+  const snowGroundTex = createSnowGroundTexture();
+  const gasSignTex = createGasPriceSignTexture();
+
+  // --- МАТЕМАТИЧЕСКИЙ ПРОФИЛЬ МАГИСТРАЛИ (ПЛАВНЫЕ ПОВОРОТЫ И РЕЛЬЕФ) ---
+  const ROAD_HALF_WIDTH = 6.2; // Ширина асфальта 12.4 м (2 полноценные полосы)
+
+  function getRoadCenterX(z) {
+    const d = -z;
+    return (
+      Math.sin(d * 0.0022) * 42.0 +
+      Math.sin(d * 0.0057 + 1.1) * 18.0 +
+      Math.cos(d * 0.0011) * 28.0
+    );
+  }
+
+  function getRoadHeightY(z) {
+    const d = -z;
+    return (
+      Math.sin(d * 0.0031) * 5.2 +
+      Math.cos(d * 0.0074 + 0.6) * 2.1
+    );
+  }
+
+  function getRoadTangentAngle(z) {
+    const dz = 1.0;
+    const dx = getRoadCenterX(z - dz) - getRoadCenterX(z + dz);
+    return Math.atan2(-dx, 2 * dz);
+  }
+
+  // --- ОБЩИЕ МАТЕРИАЛЫ И ГЕОМЕТРИИ ДЛЯ 60 FPS НА IPHONE ---
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: roadTex,
+    roughness: 0.58,
+    metalness: 0.14
+  });
+
+  const snowBankMat = new THREE.MeshStandardMaterial({
+    map: snowGroundTex,
+    color: 0xe6eff8,
+    roughness: 0.92,
+    metalness: 0.02
+  });
+
+  const railMetalMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa6b5,
+    metalness: 0.65,
+    roughness: 0.42
+  });
+
+  const reflectorRedMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+  const reflectorWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const poleWoodMat = new THREE.MeshStandardMaterial({ color: 0x4a3b32, roughness: 0.9 });
+  const lampMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+  const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd280 });
+  const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2c24, roughness: 0.95 });
+  const treeSnowFoliageMat = new THREE.MeshStandardMaterial({ color: 0xd9e7f5, roughness: 0.85 });
+  const treeDarkPineMat = new THREE.MeshStandardMaterial({ color: 0x1d352d, roughness: 0.88 });
+
+  // Сборная модель заснеженной ели
+  function createSnowPineTree(scale) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 2.2, 6), treeTrunkMat);
+    trunk.position.y = 1.1;
+    g.add(trunk);
+
+    const tiers = [
+      { r: 2.1, h: 3.2, y: 3.0 },
+      { r: 1.65, h: 2.8, y: 4.8 },
+      { r: 1.15, h: 2.4, y: 6.4 },
+      { r: 0.65, h: 1.8, y: 7.7 }
+    ];
+    tiers.forEach((t) => {
+      const darkCone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 7), treeDarkPineMat);
+      darkCone.position.y = t.y;
+      g.add(darkCone);
+
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.96, t.h * 0.68, 7), treeSnowFoliageMat);
+      snowCap.position.y = t.y + t.h * 0.18;
+      g.add(snowCap);
+    });
+
+    g.scale.setScalar(scale);
+    return g;
+  }
+
+  // Сборная придорожная АЗС (заправка с навесом, колонками, магазином и стелой)
+  function createGasStation(sideSign, kmMark) {
+    const station = new THREE.Group();
+
+    // Заасфальтированная площадка заправки
+    const pad = new THREE.Mesh(
+      new THREE.BoxGeometry(22, 0.3, 46),
+      new THREE.MeshStandardMaterial({ color: 0x2a303a, roughness: 0.75 })
+    );
+    pad.position.set(sideSign * 14.5, -0.1, 0);
+    station.add(pad);
+
+    // Здание минимаркета АЗС с тёплыми светящимися окнами
+    const shopGroup = new THREE.Group();
+    shopGroup.position.set(sideSign * 21.5, 0, -4);
+
+    const shopBody = new THREE.Mesh(
+      new THREE.BoxGeometry(7.5, 4.2, 16),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+    );
+    shopBody.position.y = 2.1;
+    shopGroup.add(shopBody);
+
+    // Фирменный синий фриз на крыше магазина + шапка снега
+    const shopRoofTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(8.1, 0.85, 16.6),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+    );
+    shopRoofTrim.position.y = 4.3;
+    shopGroup.add(shopRoofTrim);
+
+    const shopSnow = new THREE.Mesh(
+      new THREE.BoxGeometry(8.2, 0.35, 16.7),
+      snowBankMat
+    );
+    shopSnow.position.y = 4.85;
+    shopGroup.add(shopSnow);
+
+    // Светящиеся витрины магазина
+    const winMat = new THREE.MeshBasicMaterial({ color: 0xffe4b5 });
+    const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.1, 11.5), winMat);
+    windowMesh.position.set(-sideSign * 3.76, 1.7, 0);
+    shopGroup.add(windowMesh);
+
+    station.add(shopGroup);
+
+    // Навес над топливными колонками
+    const canopyGroup = new THREE.Group();
+    canopyGroup.position.set(sideSign * 12.2, 0, 2);
+
+    const canopyRoof = new THREE.Mesh(
+      new THREE.BoxGeometry(9.5, 0.9, 18),
+      new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.45 })
+    );
+    canopyRoof.position.y = 5.2;
+    canopyGroup.add(canopyRoof);
+
+    const canopySnow = new THREE.Mesh(new THREE.BoxGeometry(9.7, 0.35, 18.2), snowBankMat);
+    canopySnow.position.y = 5.8;
+    canopyGroup.add(canopySnow);
+
+    // Яркий светодиодный потолок под навесом АЗС
+    const canopyCeilingLight = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.4, 16.5),
+      new THREE.MeshBasicMaterial({ color: 0xfff8eb, side: THREE.DoubleSide })
+    );
+    canopyCeilingLight.rotation.x = Math.PI / 2;
+    canopyCeilingLight.position.y = 4.73;
+    canopyGroup.add(canopyCeilingLight);
+
+    // Опоры навеса и 2 острова с топливными колонками
+    [-5.5, 5.5].forEach((zOff) => {
+      const pillar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 4.8, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
       );
-    }
-    tryNext();
+      pillar.position.set(0, 2.4, zOff);
+      canopyGroup.add(pillar);
+
+      // Островок безопасности
+      const island = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.25, 3.6),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
+      );
+      island.position.set(0, 0.12, zOff);
+      canopyGroup.add(island);
+
+      // Топливораздаточная колонка
+      const pump = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.9, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.4 })
+      );
+      pump.position.set(0, 1.15, zOff + (zOff > 0 ? -1.0 : 1.0));
+      canopyGroup.add(pump);
+
+      const pumpScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.98, 0.35, 0.42),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      pumpScreen.position.set(0, 1.65, pump.position.z);
+      canopyGroup.add(pumpScreen);
+    });
+
+    station.add(canopyGroup);
+
+    // Высокая светящаяся стела АЗС с ценами у въезда
+    const pylonGroup = new THREE.Group();
+    pylonGroup.position.set(sideSign * 8.2, 0, 18);
+
+    const pylonBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 7.6, 0.65),
+      new THREE.MeshBasicMaterial({ map: gasSignTex })
+    );
+    pylonBody.position.y = 3.8;
+    pylonGroup.add(pylonBody);
+
+    station.add(pylonGroup);
+
+    // Тёплый точечный свет от навеса АЗС
+    const stationLight = new THREE.PointLight(0xffe6bd, 3.2, 38, 1.3);
+    stationLight.position.set(sideSign * 12.2, 4.4, 2);
+    station.add(stationLight);
+
+    // Дорожный знак перед АЗС
+    const signTex = createRoadSignTexture('АЗС 50 м', `${kmMark} КМ`);
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 1.3, 0.12),
+      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 })
+    );
+    signBoard.position.set(sideSign * 7.8, 2.8, 28);
+    const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6), lampMetalMat);
+    signPost.position.set(sideSign * 7.8, 1.6, 28);
+    station.add(signBoard, signPost);
+
+    return station;
   }
 
-  const trackCandidates = [
-    'track.glb',
-    'track.gltf',
-    'track/scene.gltf',
-    'track/scene.glb'
-  ];
+  // --- СИСТЕМА ЧАНКОВ БЕСКОНЕЧНОЙ МАГИСТРАЛИ ---
+  const CHUNK_LEN = 80;
+  const CHUNK_COUNT = 8; // 640 метров прорисованной трассы вперёд
+  const highwayChunks = new Map();
+  const streetLampBulbs = [];
 
-  // Выравниваем модель дороги строго вдоль оси Z (движение вперёд = -Z)
-  function alignTrackToZAxis(baseScene) {
-    let bestAngle = 0;
-    let minWidth = Infinity;
-    for (let deg = 0; deg < 180; deg += 5) {
-      const rad = (deg * Math.PI) / 180;
-      baseScene.rotation.y = rad;
-      baseScene.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(baseScene);
-      const sz = new THREE.Vector3();
-      b.getSize(sz);
-      if (sz.x < minWidth && sz.z > sz.x) {
-        minWidth = sz.x;
-        bestAngle = rad;
+  function buildHighwayChunk(chunkIndex) {
+    const group = new THREE.Group();
+    const zStart = -chunkIndex * CHUNK_LEN;
+    const zEnd = -(chunkIndex + 1) * CHUNK_LEN;
+    const steps = 16;
+
+    // 1. Полотно асфальта + снежные откосы слева и справа
+    const roadPos = [];
+    const roadUV = [];
+    const roadIdx = [];
+
+    const snowPos = [];
+    const snowUV = [];
+    const snowIdx = [];
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const z = zStart + (zEnd - zStart) * t;
+      const cx = getRoadCenterX(z);
+      const cy = getRoadHeightY(z);
+      const vCoord = -z / 16.0;
+
+      // Асфальт (левый и правый край)
+      roadPos.push(cx - ROAD_HALF_WIDTH, cy, z);
+      roadPos.push(cx + ROAD_HALF_WIDTH, cy, z);
+      roadUV.push(0, vCoord, 1, vCoord);
+
+      // Снежный рельеф и сугробы по обе стороны дороги (от -65м до +65м)
+      snowPos.push(cx - 65, cy + 2.8, z);
+      snowPos.push(cx - ROAD_HALF_WIDTH - 2.4, cy + 0.55, z); // высокий сугроб слева
+      snowPos.push(cx - ROAD_HALF_WIDTH + 0.1, cy - 0.02, z);
+      snowPos.push(cx + ROAD_HALF_WIDTH - 0.1, cy - 0.02, z);
+      snowPos.push(cx + ROAD_HALF_WIDTH + 2.4, cy + 0.55, z); // высокий сугроб справа
+      snowPos.push(cx + 65, cy + 2.8, z);
+
+      const su = -z / 20.0;
+      snowUV.push(0, su, 0.35, su, 0.45, su, 0.55, su, 0.65, su, 1, su);
+
+      if (i < steps) {
+        const rBase = i * 2;
+        roadIdx.push(rBase, rBase + 1, rBase + 2, rBase + 1, rBase + 3, rBase + 2);
+
+        const sBase = i * 6;
+        // Левый склон и сугроб
+        snowIdx.push(sBase, sBase + 1, sBase + 6, sBase + 1, sBase + 7, sBase + 6);
+        snowIdx.push(sBase + 1, sBase + 2, sBase + 7, sBase + 2, sBase + 8, sBase + 7);
+        // Правый сугроб и склон
+        snowIdx.push(sBase + 3, sBase + 4, sBase + 9, sBase + 4, sBase + 10, sBase + 9);
+        snowIdx.push(sBase + 4, sBase + 5, sBase + 10, sBase + 5, sBase + 11, sBase + 10);
       }
     }
-    baseScene.rotation.y = bestAngle;
-    baseScene.updateMatrixWorld(true);
-  }
 
-  function resetTrackChunks() {
-    if (trackChunks.length === 0 || trackStepZ <= 0) return;
-    for (let i = 0; i < trackChunks.length; i++) {
-      trackChunks[i].position.z = -i * trackStepZ;
-      trackChunks[i].updateMatrixWorld(true);
-    }
-  }
+    const roadGeo = new THREE.BufferGeometry();
+    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
+    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUV, 2));
+    roadGeo.setIndex(roadIdx);
+    roadGeo.computeVertexNormals();
+    group.add(new THREE.Mesh(roadGeo, roadMat));
 
-  function updateInfiniteTrack() {
-    if (trackChunks.length === 0 || trackStepZ <= 0) return;
-    const totalSpan = trackStepZ * trackChunks.length;
-    for (let i = 0; i < trackChunks.length; i++) {
-      const chunk = trackChunks[i];
-      if (chunk.position.z - state.z > trackStepZ * 1.15) {
-        chunk.position.z -= totalSpan;
-        chunk.updateMatrixWorld(true);
-      } else if (state.z - chunk.position.z > trackStepZ * 2.15) {
-        chunk.position.z += totalSpan;
-        chunk.updateMatrixWorld(true);
-      }
-    }
-  }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.Float32BufferAttribute(snowPos, 3));
+    snowGeo.setAttribute('uv', new THREE.Float32BufferAttribute(snowUV, 2));
+    snowGeo.setIndex(snowIdx);
+    snowGeo.computeVertexNormals();
+    group.add(new THREE.Mesh(snowGeo, snowBankMat));
 
-  function findBestSpawnOnTrack() {
-    if (trackMeshes.length === 0) return;
-    const ray = new THREE.Raycaster();
-    const down = new THREE.Vector3(0, -1, 0);
+    // Есть ли на этом чанке заправка АЗС (каждые 10 чанков = 800 метров)
+    const hasGasStation = chunkIndex > 1 && chunkIndex % 10 === 0;
+    const stationSide = (chunkIndex / 10) % 2 === 1 ? 1 : -1;
 
-    let bestPoint = null;
-    let bestScore = -999999;
-
-    for (let gx = -10; gx <= 10; gx++) {
-      for (let gz = -15; gz <= 15; gz++) {
-        const px = gx * 1.4;
-        const pz = -15 + gz * 2.0;
-        ray.set(new THREE.Vector3(px, 120, pz), down);
-        const hits = ray.intersectObjects(trackMeshes, false);
-        if (hits.length === 0) continue;
-
-        const hit = hits[0];
-        const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-        if (n.y < 0.85) continue;
-
-        ray.set(new THREE.Vector3(px, hit.point.y + 10, pz - 10), down);
-        const fHits = ray.intersectObjects(trackMeshes, false);
-        if (fHits.length === 0) continue;
-
-        const dy = Math.abs(fHits[0].point.y - hit.point.y);
-        if (dy < 1.8) {
-          const score = n.y * 100 - dy * 25 - Math.abs(px) * 1.5;
-          if (score > bestScore) {
-            bestScore = score;
-            bestPoint = hit.point.clone();
-          }
-        }
-      }
+    if (hasGasStation) {
+      const zMid = (zStart + zEnd) * 0.5;
+      const st = createGasStation(stationSide, Math.round((-zMid) / 1000) + 1);
+      st.position.set(getRoadCenterX(zMid), getRoadHeightY(zMid), zMid);
+      st.rotation.y = getRoadTangentAngle(zMid);
+      group.add(st);
     }
 
-    if (bestPoint) {
-      state.spawnX = bestPoint.x;
-      state.spawnY = bestPoint.y;
-      state.spawnZ = bestPoint.z;
-      state.spawnHeading = 0;
-      state.x = bestPoint.x;
-      state.y = bestPoint.y;
-      state.z = bestPoint.z;
-      state.heading = 0;
-    }
-  }
+    // 2. Металлические отбойники со светоотражателями, фонари, ЛЭП и заснеженные ели
+    for (let s = 0; s < 4; s++) {
+      const zSeg1 = zStart - s * 20;
+      const zSeg2 = zSeg1 - 20;
+      const zMid = (zSeg1 + zSeg2) * 0.5;
 
-  const modelStatusEl = document.getElementById('modelStatus');
+      const x1 = getRoadCenterX(zSeg1);
+      const y1 = getRoadHeightY(zSeg1);
+      const x2 = getRoadCenterX(zSeg2);
+      const y2 = getRoadHeightY(zSeg2);
+      const xm = getRoadCenterX(zMid);
+      const ym = getRoadHeightY(zMid);
+      const ang = getRoadTangentAngle(zMid);
 
-  loadFirstAvailable(
-    trackCandidates,
-    (gltf) => {
-      const baseModel = gltf.scene;
-      alignTrackToZAxis(baseModel);
+      [-1, 1].forEach((side) => {
+        // Если здесь въезд на АЗС, оставляем разрыв в отбойнике для заезда!
+        if (hasGasStation && side === stationSide) return;
 
-      const rawBox = new THREE.Box3().setFromObject(baseModel);
-      const rawSize = new THREE.Vector3();
-      rawBox.getSize(rawSize);
+        const offset = side * (ROAD_HALF_WIDTH + 0.55);
+        const rx1 = x1 + Math.cos(ang) * offset;
+        const rx2 = x2 + Math.cos(ang) * offset;
+        const len = Math.hypot(rx2 - rx1, zSeg2 - zSeg1);
 
-      if (rawSize.z > 0) {
-        const targetLength = 480;
-        const scale = targetLength / rawSize.z;
-        baseModel.scale.setScalar(scale);
-      }
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, len + 0.2), railMetalMat);
+        rail.position.set(xm + Math.cos(ang) * offset, ym + 0.62, zMid);
+        rail.rotation.y = ang;
+        group.add(rail);
 
-      baseModel.updateMatrixWorld(true);
-      const scaledBox = new THREE.Box3().setFromObject(baseModel);
-      const center = new THREE.Vector3();
-      const scaledSize = new THREE.Vector3();
-      scaledBox.getCenter(center);
-      scaledBox.getSize(scaledSize);
+        // Стойка отбойника + светоотражатель (красный справа, белый слева)
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.12), railMetalMat);
+        post.position.set(rx1, y1 + 0.42, zSeg1);
+        group.add(post);
 
-      baseModel.position.set(-center.x, -scaledBox.min.y, -center.z);
-      baseModel.updateMatrixWorld(true);
-
-      baseModel.traverse((obj) => {
-        if (!obj.isMesh) return;
-        obj.frustumCulled = false;
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if (!m) return;
-          m.side = THREE.DoubleSide;
-          if (m.color) {
-            m.color.lerp(new THREE.Color(0xdbe8f5), 0.18);
-          }
-        });
+        const refl = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.14, 0.06),
+          side === 1 ? reflectorRedMat : reflectorWhiteMat
+        );
+        refl.position.set(rx1 - side * 0.06, y1 + 0.65, zSeg1 + 0.08);
+        group.add(refl);
       });
 
-      trackStepZ = scaledSize.z * 0.985;
+      // Фонарные столбы на развязках и возле АЗС (каждые 40 м)
+      if (s % 2 === 0 && (hasGasStation || chunkIndex % 3 === 0)) {
+        const lampSide = hasGasStation ? stationSide : 1;
+        const lx = x1 + Math.cos(ang) * (lampSide * (ROAD_HALF_WIDTH + 1.4));
+        const lamp = new THREE.Group();
+        lamp.position.set(lx, y1, zSeg1);
+        lamp.rotation.y = ang;
 
-      for (let i = 0; i < 3; i++) {
-        const chunkWrapper = new THREE.Group();
-        const cloned = i === 0 ? baseModel : baseModel.clone();
-        chunkWrapper.add(cloned);
-        chunkWrapper.position.set(0, 0, -i * trackStepZ);
-        scene.add(chunkWrapper);
-        chunkWrapper.updateMatrixWorld(true);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 8.2, 6), lampMetalMat);
+        mast.position.y = 4.1;
+        lamp.add(mast);
 
-        chunkWrapper.traverse((obj) => {
-          if (obj.isMesh) trackMeshes.push(obj);
-        });
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.12), lampMetalMat);
+        arm.position.set(-lampSide * 1.1, 8.1, 0);
+        lamp.add(arm);
 
-        trackChunks.push(chunkWrapper);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.10, 0.28), lampBulbMat);
+        bulb.position.set(-lampSide * 2.1, 8.0, 0);
+        lamp.add(bulb);
+        streetLampBulbs.push(bulb);
+
+        group.add(lamp);
       }
 
-      findBestSpawnOnTrack();
-      state.trackLoaded = true;
-      updateModelStatus();
-    },
-    () => {
-      if (modelStatusEl) {
-        modelStatusEl.style.color = '#f87171';
-        modelStatusEl.textContent = 'Ошибка: файл track.glb не найден';
+      // Деревянные столбы ЛЭП вдоль левой обочины (каждые 40 м)
+      if (s % 2 === 1 && !(hasGasStation && stationSide === -1)) {
+        const px = x1 - Math.cos(ang) * (ROAD_HALF_WIDTH + 6.5);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.5, 6), poleWoodMat);
+        pole.position.set(px, y1 + 3.75, zSeg1);
+        const crossBar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.12), poleWoodMat);
+        crossBar.position.set(px, y1 + 7.1, zSeg1);
+        group.add(pole, crossBar);
+      }
+
+      // Заснеженные ели и сосны по обе стороны трассы
+      [-1, 1].forEach((side) => {
+        if (hasGasStation && side === stationSide) return;
+        const treeDist = ROAD_HALF_WIDTH + 8.5 + ((chunkIndex * 7 + s * 3 + (side > 0 ? 5 : 2)) % 18);
+        const tx = xm + Math.cos(ang) * (side * treeDist);
+        const treeScale = 0.85 + ((chunkIndex + s) % 5) * 0.22;
+        const tree = createSnowPineTree(treeScale);
+        tree.position.set(tx, ym + 0.4, zMid);
+        tree.rotation.y = (chunkIndex + s) * 1.7;
+        group.add(tree);
+      });
+    }
+
+    return group;
+  }
+
+  function updateHighwayChunks() {
+    const currentChunk = Math.max(0, Math.floor(-state.z / CHUNK_LEN));
+    const minChunk = Math.max(0, currentChunk - 1);
+    const maxChunk = currentChunk + CHUNK_COUNT;
+
+    for (const [idx, grp] of highwayChunks.entries()) {
+      if (idx < minChunk || idx > maxChunk) {
+        scene.remove(grp);
+        highwayChunks.delete(idx);
       }
     }
-  );
 
-  function updateModelStatus() {
-    if (!modelStatusEl) return;
-    if (state.e63Loaded && state.trackLoaded) {
-      modelStatusEl.style.color = '#34d399';
-      modelStatusEl.textContent = 'E63 и бесконечная трасса готовы';
-    } else if (state.e63Loaded) {
-      modelStatusEl.style.color = '#fbbf24';
-      modelStatusEl.textContent = 'E63 готов, загрузка трассы...';
-    } else if (state.trackLoaded) {
-      modelStatusEl.style.color = '#fbbf24';
-      modelStatusEl.textContent = 'Трасса готова, загрузка E63...';
+    for (let idx = minChunk; idx <= maxChunk; idx++) {
+      if (!highwayChunks.has(idx)) {
+        const grp = buildHighwayChunk(idx);
+        scene.add(grp);
+        highwayChunks.set(idx, grp);
+      }
     }
   }
+
+  // Начальная позиция машины на правой полосе магистрали
+  state.z = -10;
+  state.x = getRoadCenterX(state.z) + 2.4;
+  state.y = getRoadHeightY(state.z);
+  state.heading = getRoadTangentAngle(state.z);
+  updateHighwayChunks();
+
+  const modelStatusEl = document.getElementById('modelStatus');
 
   // --- ОБЪЁМНАЯ ЗИМНЯЯ МЕТЕЛЬ И СНЕЖНАЯ ПЫЛЬ В СВЕТЕ ФАР ---
   function createSnowLayer(count, size, areaX, areaZ) {
@@ -426,6 +814,26 @@
   carGroup.add(wheelColumnPivot);
 
   const wheelCenter = new THREE.Vector3(-0.37, 0.84, -0.52);
+
+  const loader = new THREE.GLTFLoader();
+
+  function loadFirstAvailable(paths, onSuccess, onFail) {
+    let idx = 0;
+    function tryNext() {
+      if (idx >= paths.length) {
+        if (onFail) onFail();
+        return;
+      }
+      const url = paths[idx++];
+      loader.load(
+        url,
+        (gltf) => onSuccess(gltf, url),
+        undefined,
+        () => tryNext()
+      );
+    }
+    tryNext();
+  }
 
   const e63Candidates = [
     'e63.glb',
@@ -522,7 +930,10 @@
       }
 
       state.e63Loaded = true;
-      updateModelStatus();
+      if (modelStatusEl) {
+        modelStatusEl.style.color = '#34d399';
+        modelStatusEl.textContent = 'E63 и зимняя магистраль -34° готовы';
+      }
     },
     () => {
       if (modelStatusEl) {
@@ -818,27 +1229,27 @@
     const dpr = window.devicePixelRatio || 1;
     if (preset === 'min') {
       renderer.setPixelRatio(0.85);
-      camera.far = 170;
+      camera.far = 200;
       snowNear.visible = false;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'med') {
       renderer.setPixelRatio(1.1);
-      camera.far = 230;
+      camera.far = 260;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = false;
     } else if (preset === 'high') {
       renderer.setPixelRatio(Math.min(dpr, 1.75));
-      camera.far = 340;
+      camera.far = 380;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'max') {
       renderer.setPixelRatio(Math.min(dpr, 2.25));
-      camera.far = 440;
+      camera.far = 460;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     } else if (preset === 'ultra') {
       renderer.setPixelRatio(Math.min(dpr, 3.0));
-      camera.far = 540;
+      camera.far = 560;
       snowNear.visible = state.snowHeavy;
       snowFar.visible = state.snowHeavy;
     }
@@ -854,17 +1265,17 @@
     if (state.isNight) {
       scene.background = skyNightTex;
       scene.fog.color = fogColorNight.clone();
-      scene.fog.density = 0.0085;
-      hemiLight.intensity = 0.65;
-      dirLight.intensity = 0.55;
+      scene.fog.density = 0.0078;
+      hemiLight.intensity = 0.62;
+      dirLight.intensity = 0.52;
       cabinLight.intensity = 0.48;
-      headlightLeft.intensity = 12.0;
-      headlightRight.intensity = 12.0;
-      fogGlowLight.intensity = 2.6;
+      headlightLeft.intensity = 14.0;
+      headlightRight.intensity = 14.0;
+      fogGlowLight.intensity = 2.8;
     } else {
       scene.background = skyDayTex;
       scene.fog.color = fogColorDay.clone();
-      scene.fog.density = 0.0055;
+      scene.fog.density = 0.0052;
       hemiLight.intensity = 1.25;
       dirLight.intensity = 1.35;
       cabinLight.intensity = 0.65;
@@ -905,15 +1316,19 @@
   }
 
   function restartRace() {
-    resetTrackChunks();
+    for (const [idx, grp] of highwayChunks.entries()) {
+      scene.remove(grp);
+      highwayChunks.delete(idx);
+    }
+
     state.speed = 0;
     state.steer = 0;
     state.steerVisual = 0;
     state.driftAngle = 0;
-    state.x = state.spawnX;
-    state.y = state.spawnY;
-    state.z = state.spawnZ;
-    state.heading = state.spawnHeading;
+    state.z = -10;
+    state.x = getRoadCenterX(state.z) + 2.4;
+    state.y = getRoadHeightY(state.z);
+    state.heading = getRoadTangentAngle(state.z);
     state.rpm = 950;
     state.gear = 1;
     state.throttle = 0;
@@ -922,6 +1337,8 @@
     state.snowDepth = 0;
     state.distance = 0;
     state.elapsedTime = 0;
+
+    updateHighwayChunks();
 
     controls.left = false;
     controls.right = false;
@@ -934,7 +1351,7 @@
     state.paused = false;
     if (menuModal) menuModal.classList.add('hidden');
     updatePhysics(0.016);
-    showToast('Возврат на старт!');
+    showToast('Возврат на трассу!');
   }
 
   if (btnRestart) {
@@ -969,23 +1386,11 @@
     state.soundEnabled = val === 'on';
   });
 
-  // --- RAYCAST-ФИЗИКА ПО 3D-ПОВЕРХНОСТИ БЕСКОНЕЧНОЙ ТРАССЫ ---
-  const groundRay = new THREE.Raycaster();
-  const wallRay = new THREE.Raycaster();
-  const downVec = new THREE.Vector3(0, -1, 0);
+  // --- ФИЗИКА ДВИЖЕНИЯ ПО ЗИМНЕЙ МАГИСТРАЛИ С ЗАПРАВКАМИ ---
   const camLocalOffset = new THREE.Vector3();
   const camWorldPos = new THREE.Vector3();
   let currentSlopePitch = 0;
   let currentSlopeRoll = 0;
-
-  function sampleTrackHeight(px, py, pz) {
-    if (trackMeshes.length === 0) return null;
-    groundRay.set(new THREE.Vector3(px, py + 6.0, pz), downVec);
-    groundRay.far = 22;
-    const hits = groundRay.intersectObjects(trackMeshes, false);
-    if (hits.length === 0) return null;
-    return hits[0];
-  }
 
   function updatePhysics(dt) {
     const prevThrottle = state.throttle;
@@ -1001,18 +1406,18 @@
     state.steer += (targetSteer - state.steer) * Math.min(1, dt * 10);
     state.steerVisual += (targetSteer - state.steerVisual) * Math.min(1, dt * 14);
 
-    const maxRoadSpeed = 64.0;
+    const maxRoadSpeed = 68.0; // ~245 км/ч на магистрали
     const maxSnowSpeed = 16.0;
     const currentMaxSpeed = maxRoadSpeed * (1 - state.snowDepth) + maxSnowSpeed * state.snowDepth;
     const maxReverse = -14.5;
-    const tractionMult = 1.0 - state.snowDepth * 0.4;
+    const tractionMult = 1.0 - state.snowDepth * 0.42;
 
     if (state.throttle > 0) {
-      const boost = (state.speed < 0 ? 34.0 : 22.0) * tractionMult;
+      const boost = (state.speed < 0 ? 34.0 : 23.0) * tractionMult;
       state.speed += boost * dt;
     } else if (state.brake > 0) {
       if (state.speed > 0.8) {
-        state.speed -= 34.0 * dt;
+        state.speed -= 35.0 * dt;
       } else {
         state.speed -= 14.0 * tractionMult * dt;
       }
@@ -1025,7 +1430,7 @@
     }
 
     if (state.snowDepth > 0 && Math.abs(state.speed) > 0.2) {
-      const snowDrag = state.snowDepth * (9.0 + Math.abs(state.speed) * 1.0);
+      const snowDrag = state.snowDepth * (9.5 + Math.abs(state.speed) * 1.05);
       state.speed -= Math.sign(state.speed) * snowDrag * dt;
       if (Math.abs(state.speed) < 0.25) state.speed = 0;
     }
@@ -1067,68 +1472,65 @@
     const turnRate = state.steer * dirSign * (1.65 + state.handbrake * 1.05) * speedFactor;
     state.heading += turnRate * dt;
 
-    const iceSlide = Math.min(Math.abs(state.speed) / 38, 1) * 0.25;
+    const iceSlide = Math.min(Math.abs(state.speed) / 38, 1) * 0.24;
     const targetDrift = Math.abs(state.speed) > 1.5
-      ? state.steer * (0.16 + iceSlide + state.handbrake * 0.48) * speedFactor
+      ? state.steer * (0.15 + iceSlide + state.handbrake * 0.48) * speedFactor
       : 0;
     const driftInertia = state.handbrake > 0.1 ? 5.2 : 3.1;
     state.driftAngle += (targetDrift - state.driftAngle) * Math.min(1, dt * driftInertia);
 
     const grip = state.handbrake > 0.1 ? 0.34 : 0.78;
     const moveAngle = state.heading - state.driftAngle * grip;
-    const stepX = -Math.sin(moveAngle) * state.speed * dt;
-    const stepZ = -Math.cos(moveAngle) * state.speed * dt;
+    state.x += -Math.sin(moveAngle) * state.speed * dt;
+    state.z += -Math.cos(moveAngle) * state.speed * dt;
 
-    let blocked = false;
-    if (trackMeshes.length > 0 && Math.abs(state.speed) > 0.2) {
-      const moveDir = new THREE.Vector3(stepX, 0, stepZ).normalize();
-      wallRay.set(new THREE.Vector3(state.x, state.y + 0.85, state.z), moveDir);
-      wallRay.far = 2.6;
-      const wallHits = wallRay.intersectObjects(trackMeshes, false);
-      if (wallHits.length > 0) {
-        const hitN = wallHits[0].face
-          ? wallHits[0].face.normal.clone().transformDirection(wallHits[0].object.matrixWorld)
-          : new THREE.Vector3(0, 0, 1);
-        if (hitN.y < 0.55) {
-          blocked = true;
-          state.x += hitN.x * 0.35;
-          state.z += hitN.z * 0.35;
-          state.speed *= 0.45;
-        }
-      }
+    // Не даём уехать за стартовый торец
+    if (state.z > 20) {
+      state.z = 20;
+      state.speed = 0;
     }
 
-    if (!blocked) {
-      const nextX = state.x + stepX;
-      const nextZ = state.z + stepZ;
-      const groundHit = sampleTrackHeight(nextX, state.y, nextZ);
+    updateHighwayChunks();
 
-      if (groundHit) {
-        state.x = nextX;
-        state.z = nextZ;
-        state.y += (groundHit.point.y - state.y) * Math.min(1, dt * 22);
+    // Проверка положения относительно оси трассы и придорожной АЗС
+    const roadCX = getRoadCenterX(state.z);
+    const roadY = getRoadHeightY(state.z);
+    const lateralOffset = state.x - roadCX;
 
-        state.snowDepth = Math.abs(state.x) > 18 ? 0.55 : 0;
+    const chunkIdx = Math.max(0, Math.floor(-state.z / CHUNK_LEN));
+    const hasStation = chunkIdx > 1 && chunkIdx % 10 === 0;
+    const stationSide = (chunkIdx / 10) % 2 === 1 ? 1 : -1;
+    const stationCenterZ = -(chunkIdx + 0.5) * CHUNK_LEN;
+    const inStationZone = hasStation && Math.abs(state.z - stationCenterZ) < 22 && Math.sign(lateralOffset) === stationSide;
 
-        const fwdHit = sampleTrackHeight(state.x - Math.sin(state.heading) * 2.2, state.y, state.z - Math.cos(state.heading) * 2.2);
-        if (fwdHit) {
-          const targetPitch = Math.atan2(fwdHit.point.y - state.y, 2.2);
-          currentSlopePitch += (targetPitch - currentSlopePitch) * Math.min(1, dt * 12);
-        }
-        const sideHit = sampleTrackHeight(state.x + Math.cos(state.heading) * 1.5, state.y, state.z - Math.sin(state.heading) * 1.5);
-        if (sideHit) {
-          const targetRoll = Math.atan2(sideHit.point.y - state.y, 1.5);
-          currentSlopeRoll += (targetRoll - currentSlopeRoll) * Math.min(1, dt * 12);
-        }
-      } else if (trackMeshes.length === 0) {
-        state.x = nextX;
-        state.z = nextZ;
-      } else {
-        state.speed *= -0.3;
-      }
+    const maxAllowedOffset = inStationZone ? 16.5 : ROAD_HALF_WIDTH + 1.8;
+
+    // Отбойник мягко отпружинивает машину обратно на полосу (кроме заезда на АЗС)
+    if (Math.abs(lateralOffset) > maxAllowedOffset) {
+      state.x = roadCX + Math.sign(lateralOffset) * maxAllowedOffset;
+      state.speed *= 0.85;
+      const roadAng = getRoadTangentAngle(state.z);
+      state.heading += (roadAng - state.heading) * Math.min(1, dt * 4.5);
     }
 
-    updateInfiniteTrack();
+    // Глубина снега на обочине vs чистый асфальт/площадка АЗС
+    const absLat = Math.abs(state.x - roadCX);
+    if (inStationZone && absLat <= 16.5) {
+      state.snowDepth = 0;
+    } else if (absLat > ROAD_HALF_WIDTH - 0.3) {
+      state.snowDepth = Math.min(1, (absLat - (ROAD_HALF_WIDTH - 0.3)) / 1.8);
+    } else {
+      state.snowDepth = 0;
+    }
+
+    // Высота и уклон дороги под машиной
+    const targetY = roadY + state.snowDepth * 0.25;
+    state.y += (targetY - state.y) * Math.min(1, dt * 20);
+
+    const aheadY = getRoadHeightY(state.z - 2.5);
+    const targetPitch = Math.atan2(aheadY - roadY, 2.5);
+    currentSlopePitch += (targetPitch - currentSlopePitch) * Math.min(1, dt * 10);
+    currentSlopeRoll += (0 - currentSlopeRoll) * Math.min(1, dt * 10);
 
     state.distance += Math.abs(state.speed) * dt;
     state.elapsedTime += dt;
@@ -1167,7 +1569,7 @@
     }
 
     const roadShake = (Math.abs(state.speed) / maxRoadSpeed) * 0.003 * Math.sin(state.elapsedTime * 48);
-    const snowShake = state.snowDepth * (Math.abs(state.speed) / 10) * 0.01 * Math.sin(state.elapsedTime * 32);
+    const snowShake = state.snowDepth * (Math.abs(state.speed) / 10) * 0.012 * Math.sin(state.elapsedTime * 34);
     camLocalOffset.set(state.seatX, state.seatY + roadShake + snowShake, state.seatZ);
     camWorldPos.copy(camLocalOffset).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.heading);
     camera.position.set(state.x + camWorldPos.x, state.y + camWorldPos.y, state.z + camWorldPos.z);
@@ -1176,20 +1578,33 @@
     camera.rotation.x = state.camPitch + currentSlopePitch * 0.85;
     camera.rotation.z = currentSlopeRoll * 0.75 - state.steer * (Math.abs(state.speed) / maxRoadSpeed) * 0.025;
 
+    // Обновляем инфо-табло сверху: АЗС, сугроб или расстояние до следующей заправки
     const pnBox = document.getElementById('pacenoteBox');
     const pnDir = document.getElementById('pacenoteDir');
     const pnSpd = document.getElementById('pacenoteSpeed');
     if (pnBox && pnDir && pnSpd) {
       pnBox.classList.toggle('snowdrift', state.snowDepth > 0.25);
-      if (state.snowDepth > 0.25) {
-        pnDir.textContent = 'Обочина / Снег';
-        pnSpd.textContent = 'Держись дороги';
+
+      const nextStationChunk = Math.max(10, Math.ceil((-state.z) / 800) * 10);
+      const nextStationZ = -(nextStationChunk + 0.5) * CHUNK_LEN;
+      const distToGas = Math.max(0, Math.round(state.z - nextStationZ));
+
+      if (inStationZone) {
+        pnDir.textContent = '⛽ АЗС -34° (Площадка)';
+        pnSpd.textContent = 'АИ-100 • Кафе';
+      } else if (state.snowDepth > 0.25) {
+        pnDir.textContent = 'Снежная обочина';
+        pnSpd.textContent = 'Вернись в колею';
       } else if (state.gear === 'R') {
         pnDir.textContent = 'Задний ход (R)';
         pnSpd.textContent = 'Осторожно сзади';
+      } else if (distToGas < 250 && distToGas > 0) {
+        const sideLabel = (nextStationChunk / 10) % 2 === 1 ? 'справа' : 'слева';
+        pnDir.textContent = `⛽ АЗС через ${distToGas} м`;
+        pnSpd.textContent = `Съезд ${sideLabel}`;
       } else {
-        pnDir.textContent = 'Зимний спецучасток -34°';
-        pnSpd.textContent = `${Math.round(Math.abs(state.speed) * 3.6)} км/ч`;
+        pnDir.textContent = 'Трасса -34° Север';
+        pnSpd.textContent = `АЗС: ${distToGas} м`;
       }
     }
   }
