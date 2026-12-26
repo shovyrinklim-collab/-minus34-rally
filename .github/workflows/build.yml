@@ -21,18 +21,17 @@ jobs:
           sudo xcode-select -s $(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
           xcodebuild -version
 
-      - name: Prepare iOS Project (Auto-generate if missing)
+      - name: Prepare iOS Project
         run: |
           set -e
           EXISTING_PROJ=$(find . -name "*.xcodeproj" -not -path "*/.*" | head -n 1)
 
           if [ -z "$EXISTING_PROJ" ]; then
-            echo "No .xcodeproj in repo. Generating native Swift WKWebView project via XcodeGen..."
+            echo "Generating native Swift WKWebView project via XcodeGen..."
             brew install xcodegen || true
 
-            mkdir -p ios_src/Minus34Rally
+            mkdir -p ios_src/Minus34Rally/www
 
-            # Создаём AppDelegate.swift и ViewController.swift с загрузкой локального www/index.html
             cat > ios_src/Minus34Rally/AppDelegate.swift << 'EOF'
           import UIKit
 
@@ -70,6 +69,7 @@ jobs:
                   webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                   webView.scrollView.isScrollEnabled = false
                   webView.scrollView.bounces = false
+                  webView.scrollView.contentInsetAdjustmentBehavior = .never
                   webView.isOpaque = false
                   webView.backgroundColor = .black
                   view.addSubview(webView)
@@ -86,15 +86,12 @@ jobs:
           }
           EOF
 
-            # Копируем веб-ресурсы (www или корень репозитория)
-            mkdir -p ios_src/Minus34Rally/www
             if [ -d "www" ]; then
               cp -R www/* ios_src/Minus34Rally/www/
             else
-              cp -R *.html *.js *.css *.glb *.mp3 *.png *.jpg ios_src/Minus34Rally/www/ 2>/dev/null || true
+              find . -maxdepth 1 -type f \( -name "*.html" -o -name "*.js" -o -name "*.css" -o -name "*.glb" -o -name "*.gltf" -o -name "*.bin" -o -name "*.mp3" -o -name "*.wav" -o -name "*.png" -o -name "*.jpg" \) -exec cp {} ios_src/Minus34Rally/www/ \;
             fi
 
-            # Создаём явный Info.plist
             cat > ios_src/Minus34Rally/Info.plist << 'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
@@ -120,6 +117,8 @@ jobs:
             <string>25</string>
             <key>LSRequiresIPhoneOS</key>
             <true/>
+            <key>UILaunchScreen</key>
+            <dict/>
             <key>UIRequiredDeviceCapabilities</key>
             <array>
               <string>arm64</string>
@@ -133,11 +132,12 @@ jobs:
             <true/>
             <key>UIStatusBarHidden</key>
             <true/>
+            <key>UIViewControllerBasedStatusBarAppearance</key>
+            <false/>
           </dict>
           </plist>
           EOF
 
-            # Конфиг XcodeGen
             cat > ios_src/project.yml << 'EOF'
           name: Minus34Rally
           options:
@@ -172,9 +172,7 @@ jobs:
         run: |
           set -e
           PROJECT=$(find . -name "*.xcodeproj" -not -path "*/.*" | head -n 1)
-          echo "Found project: $PROJECT"
           SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/,0' | tail -n +2 | sed 's/^[[:space:]]*//' | grep -v '^$' | head -n 1)
-          echo "Using scheme: $SCHEME"
 
           xcodebuild \
             -project "$PROJECT" \
@@ -190,13 +188,6 @@ jobs:
         run: |
           set -e
           APP_DIR=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
-          if [ -z "$APP_DIR" ]; then
-            echo "ERROR: .app bundle not found!"
-            exit 1
-          fi
-
-          echo "Checking bundle contents:"
-          ls -la "$APP_DIR"
           test -f "$APP_DIR/Info.plist" || (echo "ERROR: Info.plist missing!" && exit 1)
           plutil -lint "$APP_DIR/Info.plist"
 
@@ -204,9 +195,6 @@ jobs:
           mkdir -p ipa_stage/Payload
           cp -R "$APP_DIR" ipa_stage/Payload/
           (cd ipa_stage && zip -qry ../minus34-ios.ipa Payload)
-
-          echo "Verifying IPA structure:"
-          unzip -l minus34-ios.ipa | head -n 25
 
       - name: Upload IPA to GitHub Release
         uses: softprops/action-gh-release@v2
