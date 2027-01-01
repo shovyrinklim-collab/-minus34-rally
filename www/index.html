@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Maganda Simülatör</title>
+  <title>Суета на Трассе</title>
   <style>
     * {
       box-sizing: border-box;
@@ -54,7 +54,7 @@
       opacity: 0.94;
     }
 
-    /* Всплывающее уведомление MAKAS */
+    /* Всплывающее уведомление ШАШКА! */
     #makasBanner {
       position: fixed;
       top: 30%;
@@ -73,7 +73,7 @@
     }
 
     .makas-title {
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 900;
       font-style: italic;
       color: #facc15;
@@ -172,7 +172,7 @@
       display: flex;
       flex-direction: column;
       gap: 3px;
-      width: 170px;
+      width: 175px;
     }
 
     .duel-row {
@@ -208,8 +208,8 @@
       top: max(10px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
-      width: min(360px, 46vw);
-      background: rgba(22, 16, 12, 0.78);
+      width: min(370px, 46vw);
+      background: rgba(22, 16, 12, 0.8);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 10px;
       padding: 8px 12px;
@@ -233,7 +233,7 @@
     }
 
     .mission-desc {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       color: #f8fafc;
     }
@@ -259,7 +259,7 @@
       background: rgba(255, 255, 255, 0.16);
       border: 1px solid rgba(255, 255, 255, 0.28);
       border-radius: 7px;
-      padding: 6px 11px;
+      padding: 6px 10px;
       color: #ffffff;
       font-size: 11px;
       font-weight: 800;
@@ -383,7 +383,7 @@
     .speed-readout {
       display: flex;
       align-items: baseline;
-      gap: 3px;
+      gap: 4px;
     }
 
     #speedVal {
@@ -463,7 +463,7 @@
       background: linear-gradient(180deg, rgba(226, 232, 240, 0.88), rgba(148, 163, 184, 0.88));
       border: 2px solid #334155;
       color: #0f172a;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 900;
       display: flex;
       align-items: center;
@@ -490,7 +490,7 @@
     }
 
     /* =====================================================================
-       ЛОББИ НА ЗАПРАВКЕ MAGANDA PETROL (КАК НА СКРИНШОТЕ)
+       ЛОББИ НА ЗАПРАВКЕ СУЕТА НЕФТЬ
        ===================================================================== */
     #lobbyModal {
       position: fixed;
@@ -508,16 +508,16 @@
       align-items: flex-start;
     }
 
-    .maganda-logo {
-      font-size: clamp(28px, 4.8vw, 40px);
+    .game-logo {
+      font-size: clamp(26px, 4.5vw, 38px);
       font-weight: 900;
       font-style: italic;
-      line-height: 0.92;
+      line-height: 0.94;
       color: #ffffff;
       text-shadow: 0 3px 0 #000000, 0 6px 18px rgba(0, 0, 0, 0.85);
     }
 
-    .maganda-logo span {
+    .game-logo span {
       display: block;
       color: #facc15;
     }
@@ -533,19 +533,28 @@
     .lobby-right-pills {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .lobby-pill {
       background: rgba(18, 14, 11, 0.85);
       border: 1.5px solid rgba(255, 255, 255, 0.24);
       border-radius: 10px;
-      padding: 7px 13px;
-      font-size: 14px;
+      padding: 7px 12px;
+      font-size: 13px;
       font-weight: 900;
+      color: #ffffff;
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+
+    .lang-btn {
+      cursor: pointer;
+      border-color: #facc15;
+      color: #fde047;
     }
 
     .lobby-bottom {
@@ -553,6 +562,7 @@
       justify-content: space-between;
       align-items: flex-end;
       gap: 12px;
+      flex-wrap: wrap;
     }
 
     .garage-bar {
@@ -565,11 +575,11 @@
       background: rgba(20, 15, 12, 0.86);
       border: 1.5px solid rgba(255, 255, 255, 0.25);
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 10px 13px;
       color: #ffffff;
       font-size: 12px;
       font-weight: 900;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
     }
 
     .garage-btn.active {
@@ -585,7 +595,7 @@
       gap: 6px;
     }
 
-    .kapadokya-card {
+    .route-card {
       background: rgba(18, 14, 11, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.26);
       border-radius: 8px;
@@ -593,12 +603,12 @@
       text-align: right;
     }
 
-    .kapadokya-card div:first-child {
-      font-size: 14px;
+    .route-card div:first-child {
+      font-size: 13px;
       font-weight: 900;
     }
 
-    .kapadokya-card div:last-child {
+    .route-card div:last-child {
       font-size: 10px;
       font-weight: 800;
       color: #facc15;
@@ -608,11 +618,11 @@
       background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
       border: 2px solid #fef9c3;
       border-radius: 12px;
-      padding: 14px 44px;
+      padding: 14px 40px;
       color: #111827;
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 900;
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
     }
 
@@ -620,12 +630,12 @@
       transform: scale(0.96);
     }
 
-    /* ЭКРАН ПАУЗЫ DURAKLATILDI И АВАРИИ KAZA! */
+    /* ЭКРАН ПАУЗЫ И АВАРИИ */
     .overlay-modal {
       position: fixed;
       inset: 0;
       z-index: 75;
-      background: rgba(12, 9, 7, 0.78);
+      background: rgba(12, 9, 7, 0.8);
       backdrop-filter: blur(6px);
       display: flex;
       align-items: center;
@@ -641,7 +651,7 @@
       padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
       text-align: center;
     }
 
@@ -684,7 +694,7 @@
       border: 1.5px solid rgba(255, 255, 255, 0.24);
       background: rgba(255, 255, 255, 0.14);
       color: #ffffff;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 900;
     }
 
@@ -711,10 +721,10 @@
     </g>
   </svg>
 
-  <!-- Всплывающий бонус MAKAS -->
+  <!-- Всплывающий бонус ШАШКА! -->
   <div id="makasBanner">
-    <div class="makas-title" id="makasTitle">MAKAS! +100</div>
-    <div class="makas-sub" id="makasSub">ОПАСНЫЙ ОБГОН x2</div>
+    <div class="makas-title" id="makasTitle">ШАШКА! +100</div>
+    <div class="makas-sub" id="makasSub">ОПАСНЫЙ ОБГОН • x2</div>
   </div>
 
   <!-- ИГРОВОЙ HUD (ПОКАЗЫВАЕТСЯ ТОЛЬКО ВО ВРЕМЯ ЕЗДЫ) -->
@@ -723,35 +733,35 @@
       <div class="score-row">
         <div>
           <div class="score-big" id="scoreVal">0</div>
-          <div class="score-sub"><span id="distVal">0.0</span> km</div>
+          <div class="score-sub"><span id="distVal">0.0</span> <span id="unitKm">км</span></div>
         </div>
         <div class="multi-badge" id="multiVal">x1</div>
-        <div class="coin-pill"><span class="coin-dot">₺</span><span id="coinVal">0</span></div>
+        <div class="coin-pill"><span class="coin-dot">₽</span><span id="coinVal">0</span></div>
       </div>
-      <div class="style-tag" id="styleTag">USLU</div>
+      <div class="style-tag" id="styleTag">СПОКОЙНО</div>
       <div class="duel-board">
         <div class="duel-row" id="rowFirst">
-          <span><span class="duel-rank">1</span><span id="nameFirst">Player8930</span></span>
+          <span><span class="duel-rank">1</span><span id="nameFirst">Соперник_77</span></span>
           <span id="gapFirst"></span>
         </div>
         <div class="duel-row me" id="rowSecond">
-          <span><span class="duel-rank">2</span><span id="nameSecond">SEN</span></span>
-          <span id="gapSecond">-12 m</span>
+          <span><span class="duel-rank">2</span><span id="nameSecond">ВЫ</span></span>
+          <span id="gapSecond">-12 м</span>
         </div>
       </div>
     </div>
 
     <div class="mission-box">
       <div class="mission-info">
-        <div class="mission-title" id="missionTitle">MAKAS</div>
-        <div class="mission-desc" id="missionDesc">Bir arabanın dibinden hızlı geç</div>
+        <div class="mission-title" id="missionTitle">ШАШКИ</div>
+        <div class="mission-desc" id="missionDesc">Пройди впритирку мимо 3 машин</div>
         <div class="mission-steps">
           <div class="m-step" id="mStep0"></div>
           <div class="m-step" id="mStep1"></div>
           <div class="m-step" id="mStep2"></div>
         </div>
       </div>
-      <button class="btn-skip-mission" id="btnSkipMission">GEÇ</button>
+      <button class="btn-skip-mission" id="btnSkipMission">СКИП</button>
     </div>
 
     <div class="hud-top-right">
@@ -776,7 +786,7 @@
         <div id="gearVal">1</div>
         <div class="speed-readout">
           <div id="speedVal">0</div>
-          <div class="speed-kmh">km/h</div>
+          <div class="speed-kmh" id="unitSpeed">км/ч</div>
         </div>
       </div>
     </div>
@@ -788,75 +798,77 @@
 
     <div class="controls-right">
       <button class="handbrake-circle" id="btnHandbrake">(P)</button>
-      <button class="pedal-brake" id="btnBrake">FREN</button>
-      <button class="pedal-gas" id="btnGas">GAZ</button>
+      <button class="pedal-brake" id="btnBrake">ТОРМОЗ</button>
+      <button class="pedal-gas" id="btnGas">ГАЗ</button>
     </div>
   </div>
 
-  <!-- ЛОББИ НА ЗАПРАВКЕ MAGANDA PETROL -->
+  <!-- ЛОББИ НА ЗАПРАВКЕ СУЕТА НЕФТЬ -->
   <div id="lobbyModal">
     <div class="lobby-top">
       <div>
-        <div class="maganda-logo">MAGANDA<span>SİMÜLATÖR</span></div>
-        <div class="lobby-record">REKOR <span id="bestScoreVal">0</span></div>
+        <div class="game-logo" id="logoTitle">СУЕТА<span>НА ТРАССЕ</span></div>
+        <div class="lobby-record"><span id="lblRecord">РЕКОРД</span>: <span id="bestScoreVal">0</span></div>
       </div>
 
       <div class="lobby-right-pills">
-        <div class="lobby-pill">👤 Oyuncu7128</div>
-        <div class="lobby-pill"><span class="coin-dot">₺</span> <span id="lobbyCoinsVal">0</span></div>
+        <button class="lobby-pill lang-btn" id="btnLangLobby">🌐 РУССКИЙ</button>
+        <div class="lobby-pill">👤 Водитель_77</div>
+        <div class="lobby-pill"><span class="coin-dot">₽</span> <span id="lobbyCoinsVal">0</span></div>
       </div>
     </div>
 
     <div class="lobby-bottom">
       <div class="garage-bar">
-        <button class="garage-btn active" data-car="0">TOFAŞ ŞAHİN</button>
-        <button class="garage-btn" data-car="1">MAGANDA TURBO</button>
-        <button class="garage-btn" data-car="2">KAPIŞMA GT</button>
-        <button class="garage-btn" id="btnLobbySound">SES: AÇIK</button>
+        <button class="garage-btn active" data-car="0" id="carBtn0">КЛАССИКА</button>
+        <button class="garage-btn" data-car="1" id="carBtn1">ОГНЕННЫЙ ТУРБО</button>
+        <button class="garage-btn" data-car="2" id="carBtn2">НОЧНОЙ СПОРТ</button>
+        <button class="garage-btn" id="btnLobbySound">ЗВУК: ВКЛ</button>
       </div>
 
       <div class="oyna-area">
-        <div class="kapadokya-card">
-          <div>KAPADOKYA</div>
-          <div>KAPIŞMA • NORMAL</div>
+        <div class="route-card">
+          <div id="routeTitle">ТРАССА М-4 • ЗАКАТ</div>
+          <div id="routeSub">ДУЭЛЬ 1 НА 1 • ПОТОК</div>
         </div>
-        <button id="btnPlay">▶ OYNA</button>
+        <button id="btnPlay">▶ ИГРАТЬ</button>
       </div>
     </div>
   </div>
 
-  <!-- ПАУЗА DURAKLATILDI -->
+  <!-- ЭКРАН ПАУЗЫ -->
   <div id="pauseModal" class="overlay-modal hidden">
     <div class="modal-card">
-      <div class="modal-title">DURAKLATILDI</div>
-      <button class="modal-btn primary" id="btnResume">DEVAM</button>
-      <button class="modal-btn" id="btnRestartPause">BAŞTAN BAŞLA</button>
-      <button class="modal-btn" id="btnCamPause">KAMERA AÇISI</button>
-      <button class="modal-btn" id="btnToLobbyPause">MENÜ</button>
+      <div class="modal-title" id="pauseTitle">ПАУЗА</div>
+      <button class="modal-btn primary" id="btnResume">ПРОДОЛЖИТЬ</button>
+      <button class="modal-btn" id="btnRestartPause">ЗАНОВО</button>
+      <button class="modal-btn" id="btnCamPause">СМЕНИТЬ КАМЕРУ</button>
+      <button class="modal-btn" id="btnLangPause">🌐 ЯЗЫК: РУССКИЙ</button>
+      <button class="modal-btn" id="btnToLobbyPause">В ГАРАЖ</button>
     </div>
   </div>
 
-  <!-- ЭКРАН АВАРИИ KAZA! -->
+  <!-- ЭКРАН АВАРИИ -->
   <div id="crashModal" class="overlay-modal hidden">
     <div class="modal-card">
-      <div class="modal-title crash">KAZA!</div>
-      <div style="font-size:13px;color:#cbd5e1;">Arkadan girdin</div>
+      <div class="modal-title crash" id="crashTitle">АВАРИЯ!</div>
+      <div style="font-size:13px;color:#cbd5e1;" id="crashSub">Столкновение в потоке</div>
       <div class="kaza-stats">
         <div>
-          <div class="kaza-stat-val" id="kazaDist">0,0 km</div>
-          <div class="kaza-stat-lbl">YOL</div>
+          <div class="kaza-stat-val" id="kazaDist">0.0 км</div>
+          <div class="kaza-stat-lbl" id="lblKazaDist">ПУТЬ</div>
         </div>
         <div>
           <div class="kaza-stat-val" id="kazaMakas">0</div>
-          <div class="kaza-stat-lbl">MAKAS</div>
+          <div class="kaza-stat-lbl" id="lblKazaMakas">ШАШКИ</div>
         </div>
         <div>
-          <div class="kaza-stat-val" id="kazaCoins">+0 ₺</div>
-          <div class="kaza-stat-lbl">KAZANDIN</div>
+          <div class="kaza-stat-val" id="kazaCoins">+0 ₽</div>
+          <div class="kaza-stat-lbl" id="lblKazaCoins">НАГРАДА</div>
         </div>
       </div>
-      <button class="modal-btn primary" id="btnCrashRestart">↻ TEKRAR</button>
-      <button class="modal-btn" id="btnCrashMenu">MENÜ</button>
+      <button class="modal-btn primary" id="btnCrashRestart">↻ ЕЩЁ РАЗ</button>
+      <button class="modal-btn" id="btnCrashMenu">В ГАРАЖ</button>
     </div>
   </div>
 
