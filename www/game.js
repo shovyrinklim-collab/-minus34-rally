@@ -1,44 +1,207 @@
 /* ==========================================================================
-   MAGANDA SİMÜLATÖR — KAPADOKYA EDITION (ЧАСТЬ 1 ИЗ 2)
-   Лобби на заправке MAGANDA PETROL, ровное 4-полосное шоссе без препятствий
-   на дороге, 3 машины в гараже и салон с руками, телефоном, сигаретой и четками
+   СУЕТА НА ТРАССЕ (SUETA TRAFFIC) — ЧАСТЬ 1 ИЗ 2
+   Русский язык по умолчанию + переключатель языков (RU / KZ / EN / TR),
+   лобби на заправке СУЕТА НЕФТЬ, салон с руками, телефоном и сигаретой
    ========================================================================== */
 
 (() => {
 'use strict';
 
-const STORAGE_KEY = 'maganda_sim_save_v2';
+const STORAGE_KEY = 'sueta_traffic_save_v1';
 
 function loadSave() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : { bestScore: 0, coins: 0, carIndex: 0, sound: true };
+    return raw ? JSON.parse(raw) : { bestScore: 0, coins: 0, carIndex: 0, sound: true, lang: 'ru' };
   } catch (e) {
-    return { bestScore: 0, coins: 0, carIndex: 0, sound: true };
+    return { bestScore: 0, coins: 0, carIndex: 0, sound: true, lang: 'ru' };
   }
 }
 
 const savedData = loadSave();
 
-function writeSave() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      bestScore: state.bestScore,
-      coins: state.coins,
-      carIndex: state.carIndex,
-      sound: state.soundEnabled
-    }));
-  } catch (e) {}
-}
+const LANG_ORDER = ['ru', 'kz', 'en', 'tr'];
+
+const I18N = {
+  ru: {
+    langName: 'РУССКИЙ',
+    logoTop: 'СУЕТА',
+    logoSub: 'НА ТРАССЕ',
+    record: 'РЕКОРД',
+    play: '▶ ИГРАТЬ',
+    routeTitle: 'ТРАССА М-4 • ЗАКАТ',
+    routeSub: 'ДУЭЛЬ 1 НА 1 • ПОТОК',
+    cars: ['КЛАССИКА', 'ОГНЕННЫЙ ТУРБО', 'НОЧНОЙ СПОРТ'],
+    soundOn: 'ЗВУК: ВКЛ',
+    soundOff: 'ЗВУК: ВЫКЛ',
+    km: 'км',
+    kmh: 'км/ч',
+    you: 'ВЫ',
+    rival: 'Соперник_77',
+    skip: 'СКИП',
+    brake: 'ТОРМОЗ',
+    gas: 'ГАЗ',
+    styleCalm: 'СПОКОЙНО',
+    styleFast: 'БЫСТРО',
+    styleCrazy: 'СУЕТА',
+    makasTitle: 'ШАШКА!',
+    makasSub: 'ОПАСНЫЙ ОБГОН',
+    missionDoneTitle: 'ЗАДАНИЕ ВЫПОЛНЕНО!',
+    missionDoneSub: '+50 ₽ • +300 ОЧКОВ',
+    missions: [
+      { title: 'ШАШКИ', desc: 'Пройди впритирку мимо 3 машин' },
+      { title: 'ТОРМОЖЕНИЕ', desc: 'Разгонись >110 и сбрось ниже 85 км/ч' },
+      { title: 'СКОРОСТЬ', desc: 'Держи выше 155 км/ч 3 секунды' }
+    ],
+    pauseTitle: 'ПАУЗА',
+    resume: 'ПРОДОЛЖИТЬ',
+    restart: 'ЗАНОВО',
+    changeCam: 'СМЕНИТЬ КАМЕРУ',
+    toGarage: 'В ГАРАЖ',
+    crashTitle: 'АВАРИЯ!',
+    crashSub: 'Столкновение в потоке',
+    kazaDist: 'ПУТЬ',
+    kazaMakas: 'ШАШКИ',
+    kazaCoins: 'НАГРАДА',
+    again: '↻ ЕЩЁ РАЗ'
+  },
+  kz: {
+    langName: 'ҚАЗАҚША',
+    logoTop: 'ЖОЛДАҒЫ',
+    logoSub: 'ҚЫЗЫҚ',
+    record: 'РЕКОРД',
+    play: '▶ ОЙНАУ',
+    routeTitle: 'АЛМАТЫ ТРАССАСЫ',
+    routeSub: '1-ГЕ 1 ЖАРЫС • АҒЫН',
+    cars: ['КЛАССИКА', 'ТУРБО СЕДАН', 'ТҮНГІ СПОРТ'],
+    soundOn: 'ДЫБЫС: ҚОСУЛЫ',
+    soundOff: 'ДЫБЫС: ӨШІРУЛІ',
+    km: 'км',
+    kmh: 'км/сағ',
+    you: 'СІЗ',
+    rival: 'Қарсылас_01',
+    skip: 'ӨТКІЗУ',
+    brake: 'ТЕЖЕГІШ',
+    gas: 'ГАЗ',
+    styleCalm: 'БАЯУ',
+    styleFast: 'ЖЫЛДАМ',
+    styleCrazy: 'ҚЫЗУ ЖҮРІС',
+    makasTitle: 'ШАШКА!',
+    makasSub: 'ҚАУІПТІ БАСЫП ОЗУ',
+    missionDoneTitle: 'ТАПСЫРМА ОРЫНДАЛДЫ!',
+    missionDoneSub: '+50 ₽ • +300 ҰПАЙ',
+    missions: [
+      { title: 'ШАШКА', desc: '3 көліктің жанынан жақын өт' },
+      { title: 'ТЕЖЕЛУ', desc: '110-нан асып, 85 км/сағ төмен түс' },
+      { title: 'ЖЫЛДАМДЫҚ', desc: '155 км/сағ жоғары 3 секунд жүр' }
+    ],
+    pauseTitle: 'ҮЗІЛІС',
+    resume: 'ЖАЛҒАСТЫРУ',
+    restart: 'ҚАЙТА БАСТАУ',
+    changeCam: 'КАМЕРАНЫ АУЫСТЫРУ',
+    toGarage: 'ГАРАЖҒА',
+    crashTitle: 'АПАТ!',
+    crashSub: 'Көлікпен соқтығысу',
+    kazaDist: 'ЖОЛ',
+    kazaMakas: 'ШАШКА',
+    kazaCoins: 'СЫЙАҚЫ',
+    again: '↻ ҚАЙТАЛАУ'
+  },
+  en: {
+    langName: 'ENGLISH',
+    logoTop: 'HIGHWAY',
+    logoSub: 'HUSTLE',
+    record: 'BEST',
+    play: '▶ PLAY',
+    routeTitle: 'HIGHWAY M-4 • SUNSET',
+    routeSub: '1V1 DUEL • TRAFFIC',
+    cars: ['CLASSIC', 'TURBO SEDAN', 'NIGHT SPORT'],
+    soundOn: 'SOUND: ON',
+    soundOff: 'SOUND: OFF',
+    km: 'km',
+    kmh: 'km/h',
+    you: 'YOU',
+    rival: 'Rival_77',
+    skip: 'SKIP',
+    brake: 'BRAKE',
+    gas: 'GAS',
+    styleCalm: 'CALM',
+    styleFast: 'FAST',
+    styleCrazy: 'HUSTLE',
+    makasTitle: 'NEAR MISS!',
+    makasSub: 'CLOSE PASS',
+    missionDoneTitle: 'MISSION COMPLETE!',
+    missionDoneSub: '+50 ₽ • +300 PTS',
+    missions: [
+      { title: 'NEAR MISS', desc: 'Pass closely by 3 cars' },
+      { title: 'BRAKING', desc: 'Hit >110 then slow below 85 km/h' },
+      { title: 'TOP SPEED', desc: 'Stay above 155 km/h for 3 sec' }
+    ],
+    pauseTitle: 'PAUSED',
+    resume: 'RESUME',
+    restart: 'RESTART',
+    changeCam: 'SWITCH CAMERA',
+    toGarage: 'GARAGE',
+    crashTitle: 'CRASH!',
+    crashSub: 'Traffic collision',
+    kazaDist: 'DISTANCE',
+    kazaMakas: 'PASSES',
+    kazaCoins: 'REWARD',
+    again: '↻ TRY AGAIN'
+  },
+  tr: {
+    langName: 'TÜRKÇE',
+    logoTop: 'OTOYOL',
+    logoSub: 'KAPIŞMA',
+    record: 'REKOR',
+    play: '▶ OYNA',
+    routeTitle: 'OTOYOL • GÜNBATIMI',
+    routeSub: '1E1 KAPIŞMA • TRAFİK',
+    cars: ['KLASİK', 'TURBO SEDAN', 'GECE SPOR'],
+    soundOn: 'SES: AÇIK',
+    soundOff: 'SES: KAPALI',
+    km: 'km',
+    kmh: 'km/h',
+    you: 'SEN',
+    rival: 'Rakip_77',
+    skip: 'GEÇ',
+    brake: 'FREN',
+    gas: 'GAZ',
+    styleCalm: 'USLU',
+    styleFast: 'SERİ',
+    styleCrazy: 'ÇILGIN',
+    makasTitle: 'MAKAS!',
+    makasSub: 'YAKIN GEÇİŞ',
+    missionDoneTitle: 'GÖREV TAMAM!',
+    missionDoneSub: '+50 ₽ • +300 PUAN',
+    missions: [
+      { title: 'MAKAS', desc: '3 arabanın dibinden hızlı geç' },
+      { title: 'FREN', desc: '110 üstüne çık ve 85 altına düş' },
+      { title: 'HIZ', desc: '155 km/h üstünde 3 saniye git' }
+    ],
+    pauseTitle: 'DURAKLATILDI',
+    resume: 'DEVAM',
+    restart: 'BAŞTAN BAŞLA',
+    changeCam: 'KAMERA AÇISI',
+    toGarage: 'GARAJ',
+    crashTitle: 'KAZA!',
+    crashSub: 'Trafikte çarpışma',
+    kazaDist: 'YOL',
+    kazaMakas: 'MAKAS',
+    kazaCoins: 'KAZANÇ',
+    again: '↻ TEKRAR'
+  }
+};
 
 const CAR_CONFIGS = [
-  { name: 'TOFAŞ ŞAHİN', color: 0xf1f5f9, spoiler: false, accel: 31.0, maxSpeed: 84, steerResp: 4.2 },
-  { name: 'MAGANDA TURBO', color: 0xfacc15, spoiler: true, accel: 35.5, maxSpeed: 92, steerResp: 4.6 },
-  { name: 'KAPIŞMA GT', color: 0xec4899, spoiler: true, accel: 39.0, maxSpeed: 98, steerResp: 5.0 }
+  { color: 0xf1f5f9, spoiler: false, accel: 31.0, maxSpeed: 84, steerResp: 4.2 },
+  { color: 0xfacc15, spoiler: true, accel: 35.5, maxSpeed: 92, steerResp: 4.6 },
+  { color: 0xec4899, spoiler: true, accel: 39.0, maxSpeed: 98, steerResp: 5.0 }
 ];
 
 const state = {
-  mode: 'lobby', // 'lobby' | 'race' | 'paused' | 'crash'
+  lang: I18N[savedData.lang] ? savedData.lang : 'ru',
+  mode: 'lobby',
   carIndex: savedData.carIndex || 0,
   soundEnabled: savedData.sound !== false,
   thirdPerson: false,
@@ -67,23 +230,79 @@ const state = {
   combo: 1,
   comboTimer: 0,
 
-  // Интерактив в салоне
   smoking: false,
   phoneOpen: false,
   highBeam: false,
   charmAngle: 0,
   charmVel: 0,
 
-  // Соперник 1 на 1 (Player8930)
   rivalZ: -20,
   rivalX: -1.85,
   rivalTargetX: -1.85,
   rivalSpeed: 34,
 
-  // Задания
   missionIndex: 0,
   missionProgress: 0
 };
+
+function t() {
+  return I18N[state.lang] || I18N.ru;
+}
+
+function writeSave() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      bestScore: state.bestScore,
+      coins: state.coins,
+      carIndex: state.carIndex,
+      sound: state.soundEnabled,
+      lang: state.lang
+    }));
+  } catch (e) {}
+}
+
+function applyLanguage() {
+  const dict = t();
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  const logoEl = document.getElementById('logoTitle');
+  if (logoEl) logoEl.innerHTML = `${dict.logoTop}<span>${dict.logoSub}</span>`;
+
+  setTxt('lblRecord', dict.record);
+  setTxt('btnPlay', dict.play);
+  setTxt('routeTitle', dict.routeTitle);
+  setTxt('routeSub', dict.routeSub);
+  setTxt('btnLangLobby', `🌐 ${dict.langName}`);
+  setTxt('btnLangPause', `🌐 ${dict.langName}`);
+  setTxt('btnLobbySound', state.soundEnabled ? dict.soundOn : dict.soundOff);
+
+  dict.cars.forEach((name, i) => setTxt('carBtn' + i, name));
+
+  setTxt('unitKm', dict.km);
+  setTxt('unitSpeed', dict.kmh);
+  setTxt('btnSkipMission', dict.skip);
+  setTxt('btnBrake', dict.brake);
+  setTxt('btnGas', dict.gas);
+
+  setTxt('pauseTitle', dict.pauseTitle);
+  setTxt('btnResume', dict.resume);
+  setTxt('btnRestartPause', dict.restart);
+  setTxt('btnCamPause', dict.changeCam);
+  setTxt('btnToLobbyPause', dict.toGarage);
+
+  setTxt('crashTitle', dict.crashTitle);
+  setTxt('crashSub', dict.crashSub);
+  setTxt('lblKazaDist', dict.kazaDist);
+  setTxt('lblKazaMakas', dict.kazaMakas);
+  setTxt('lblKazaCoins', dict.kazaCoins);
+  setTxt('btnCrashRestart', dict.again);
+  setTxt('btnCrashMenu', dict.toGarage);
+
+  updateMissionUI();
+}
 
 const controls = { left: false, right: false, gas: false, brake: false, handbrake: false };
 
@@ -99,7 +318,7 @@ if (rpmTicksEl) {
   }
 }
 
-// --- THREE.JS РЕНДЕРЕР И СЦЕНА (КАМЕРА НЕ ВРАЩАЕТСЯ ПАЛЬЦЕМ) ---
+// --- THREE.JS РЕНДЕРЕР И СЦЕНА ---
 const canvas = document.getElementById('gameCanvas');
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -115,7 +334,6 @@ renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
 
-// --- НЕБО КАППАДОКИИ (ЗАКАТ) ---
 function createSunsetSkyTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -153,7 +371,7 @@ const sunLight = new THREE.DirectionalLight(0xffb570, 1.3);
 sunLight.position.set(22, 45, -60);
 scene.add(sunLight);
 
-// --- ТЕКСТУРЫ ШОССЕ, ПЕСКА, НОМЕРА 34 MAGANDA И ЗАПРАВКИ ---
+// --- ТЕКСТУРЫ ШОССЕ, ПЕСКА, НОМЕРА А777МР 77 И ЗАПРАВКИ СУЕТА НЕФТЬ ---
 function createRoadTexture() {
   const w = 1024;
   const h = 1024;
@@ -171,13 +389,11 @@ function createRoadTexture() {
     ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
 
-  // Желтая левая линия и белая правая
   ctx.fillStyle = '#facc15';
   ctx.fillRect(42, 0, 14, h);
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(w - 56, 0, 14, h);
 
-  // 3 пунктирные линии (4 четкие полосы)
   ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   [w * 0.28, w * 0.50, w * 0.72].forEach((lx) => {
     for (let y = 20; y < h; y += 160) {
@@ -219,15 +435,13 @@ function createPlateTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 256, 64);
-  ctx.fillStyle = '#1d4ed8';
-  ctx.fillRect(0, 0, 32, 64);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('TR', 7, 46);
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 252, 60);
   ctx.fillStyle = '#111827';
-  ctx.font = '900 28px sans-serif';
+  ctx.font = '900 32px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('34 MAGANDA', 142, 42);
+  ctx.fillText('А777МР 77', 128, 44);
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
   return tex;
@@ -243,7 +457,7 @@ function createPetrolBannerTex() {
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 44px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MAGANDA PETROL', 256, 62);
+  ctx.fillText('СУЕТА НЕФТЬ', 256, 62);
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
   return tex;
@@ -257,12 +471,12 @@ function createPetrolTotemTex() {
   ctx.fillStyle = '#dc2626';
   ctx.fillRect(0, 0, 256, 512);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 32px sans-serif';
+  ctx.font = '900 34px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MAGANDA', 128, 60);
-  ctx.fillText('PETROL', 128, 96);
+  ctx.fillText('СУЕТА', 128, 60);
+  ctx.fillText('НЕФТЬ', 128, 96);
 
-  [['BENZİN', '43,90'], ['MAZOT', '44,75'], ['LPG', '22,40']].forEach((f, idx) => {
+  [['АИ-100', '76,90'], ['АИ-95', '61,40'], ['ДТ', '68,80']].forEach((f, idx) => {
     const y = 148 + idx * 112;
     ctx.fillStyle = '#7f1d1d';
     ctx.fillRect(16, y, 224, 86);
@@ -291,10 +505,10 @@ function createSignTex(top, sub) {
   ctx.lineWidth = 10;
   ctx.strokeRect(12, 12, 488, 232);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 48px sans-serif';
+  ctx.font = 'bold 46px sans-serif';
   ctx.fillText(top, 34, 96);
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 34px sans-serif';
+  ctx.font = 'bold 32px sans-serif';
   ctx.fillText(sub, 34, 178);
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
@@ -309,11 +523,11 @@ const rockCapMat = new THREE.MeshStandardMaterial({ color: 0x8c532d, roughness: 
 const plateTex = createPlateTexture();
 const petrolBannerTex = createPetrolBannerTex();
 const petrolTotemTex = createPetrolTotemTex();
-const antalyaSignTex = createSignTex('ANTALYA 160', 'Manavgat • Alanya');
-const sahilSignTex = createSignTex('SAHİL YOLU', 'Plaj • Marina ↗');
+const antalyaSignTex = createSignTex('МОСКВА 160', 'Воронеж • Ростов');
+const sahilSignTex = createSignTex('ТРАССА М-4', 'Развязка • Центр ↗');
 
-// --- ЗАПРАВКА MAGANDA PETROL ДЛЯ ЛОББИ (КАК НА 5-М СКРИНШОТЕ) ---
-function createMagandaPetrolStation() {
+// --- ЗАПРАВКА СУЕТА НЕФТЬ ДЛЯ ЛОББИ ---
+function createPetrolStation() {
   const st = new THREE.Group();
 
   const apron = new THREE.Mesh(
@@ -323,7 +537,6 @@ function createMagandaPetrolStation() {
   apron.position.set(0, -0.02, -4);
   st.add(apron);
 
-  // Здание маркета сзади
   const shop = new THREE.Mesh(
     new THREE.BoxGeometry(20, 4.4, 7.5),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
@@ -336,7 +549,6 @@ function createMagandaPetrolStation() {
   shopWin.position.set(0, 1.8, -12.22);
   st.add(shop, shopWin);
 
-  // Красный козырек с надписью MAGANDA PETROL
   const roof = new THREE.Mesh(
     new THREE.BoxGeometry(22, 1.25, 11),
     new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
@@ -349,7 +561,6 @@ function createMagandaPetrolStation() {
   banner.position.set(0, 5.2, -1.98);
   st.add(roof, banner);
 
-  // Колонны и бензоколонки
   [-6.5, 0, 6.5].forEach((xOff) => {
     const col = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 4.7, 0.55),
@@ -364,7 +575,6 @@ function createMagandaPetrolStation() {
     st.add(col, pump);
   });
 
-  // Стела с ценами справа (BENZİN 43,90 / MAZOT 44,75 / LPG 22,40)
   const totem = new THREE.Mesh(
     new THREE.BoxGeometry(2.3, 8.2, 0.45),
     new THREE.MeshBasicMaterial({ map: petrolTotemTex })
@@ -376,8 +586,7 @@ function createMagandaPetrolStation() {
 }
 
 const lobbyGroup = new THREE.Group();
-const lobbyPetrol = createMagandaPetrolStation();
-lobbyGroup.add(lobbyPetrol);
+lobbyGroup.add(createPetrolStation());
 
 const lobbyGround = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), desertMat);
 lobbyGround.rotation.x = -Math.PI / 2;
@@ -398,8 +607,8 @@ for (let i = 0; i < 12; i++) {
 }
 scene.add(lobbyGroup);
 
-// --- МОДЕЛИ МАШИН В СТИЛЕ MAGANDA SİMÜLATÖR (С НОМЕРОМ 34 MAGANDA) ---
-function buildMagandaCarMesh(cfg, isRival) {
+// --- МОДЕЛИ МАШИН С НОМЕРОМ А777МР 77 ---
+function buildSedanCarMesh(cfg) {
   const car = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.32, metalness: 0.25 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65 });
@@ -411,17 +620,14 @@ function buildMagandaCarMesh(cfg, isRival) {
     opacity: 0.35
   });
 
-  // Нижний кузов классического седана (Tofaş Şahin / GT)
   const lower = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.64, 4.48), bodyMat);
   lower.position.y = 0.62;
   car.add(lower);
 
-  // Кабина
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.52, 2.05), bodyMat);
   cabin.position.set(0, 1.18, 0.12);
   car.add(cabin);
 
-  // Стекла
   const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.48), glassMat);
   frontGlass.position.set(0, 1.18, -0.92);
   frontGlass.rotation.x = -0.35;
@@ -431,14 +637,12 @@ function buildMagandaCarMesh(cfg, isRival) {
   rearGlass.rotation.x = -0.35;
   car.add(frontGlass, rearGlass);
 
-  // Бамперы
   const fBumper = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.22, 0.2), trimMat);
   fBumper.position.set(0, 0.42, -2.26);
   const rBumper = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.22, 0.2), trimMat);
   rBumper.position.set(0, 0.42, 2.26);
   car.add(fBumper, rBumper);
 
-  // Решетка радиатора и фары спереди
   const grille = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 0.06), trimMat);
   grille.position.set(0, 0.68, -2.25);
   const headMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
@@ -448,7 +652,6 @@ function buildMagandaCarMesh(cfg, isRival) {
   hR.position.x = 0.7;
   car.add(grille, hL, hR);
 
-  // Задние фонари и номерной знак 34 MAGANDA
   const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
   const tL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.06), tailMat);
   tL.position.set(-0.62, 0.72, 2.25);
@@ -458,14 +661,12 @@ function buildMagandaCarMesh(cfg, isRival) {
   plate.position.set(0, 0.68, 2.26);
   car.add(tL, tR, plate);
 
-  // Боковые зеркала
   const mirL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.12), trimMat);
   mirL.position.set(-0.96, 0.98, -0.78);
   const mirR = mirL.clone();
   mirR.position.x = 0.96;
   car.add(mirL, mirR);
 
-  // Спойлер для тюнинг-версий
   if (cfg.spoiler) {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.07, 0.26), bodyMat);
     wing.position.set(0, 1.32, 2.04);
@@ -476,7 +677,6 @@ function buildMagandaCarMesh(cfg, isRival) {
     car.add(wing, legL, legR);
   }
 
-  // Колеса
   const wheelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 14);
   wheelGeo.rotateZ(Math.PI / 2);
   const rimGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.25, 10);
@@ -494,7 +694,7 @@ function buildMagandaCarMesh(cfg, isRival) {
   return car;
 }
 
-// --- САЛОН С ПРИБОРНОЙ ПАНЕЛЬЮ, ЗЕРКАЛОМ, ЧЕТКАМИ И РУКАМИ (1-Е ЛИЦО) ---
+// --- САЛОН С ПРИБОРНОЙ ПАНЕЛЬЮ, ЗЕРКАЛОМ, ОБЕРЕГОМ И РУКАМИ ---
 const cockpitGroup = new THREE.Group();
 const dashMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.8 });
 const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.55 });
@@ -505,7 +705,6 @@ const dashWood = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.08, 0.04), woodMat
 dashWood.position.set(0, 0.82, -0.55);
 cockpitGroup.add(dashboard, dashWood);
 
-// Стойки лобового стекла и крыша салона
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd6c7b2, roughness: 0.85 });
 const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.08), pillarMat);
 pillarL.position.set(-0.74, 1.15, -0.68);
@@ -516,7 +715,6 @@ const roofHeader = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 0.18), pilla
 roofHeader.position.set(0, 1.42, -0.52);
 cockpitGroup.add(pillarL, pillarR, roofHeader);
 
-// Приборы (спидометр и тахометр)
 function createGaugeTex(label) {
   const c = document.createElement('canvas');
   c.width = 128;
@@ -548,7 +746,6 @@ const gaugeR = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), new THREE.Mes
 gaugeR.position.set(-0.26, 0.89, -0.55);
 cockpitGroup.add(gaugeL, gaugeR);
 
-// Зеркало заднего вида и раскачивающиеся четки Nazar Boncuğu
 const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.03), dashMat);
 mirrorFrame.position.set(0.04, 1.35, -0.54);
 const mirrorGlass = new THREE.Mesh(
@@ -566,22 +763,16 @@ for (let i = 0; i < 7; i++) {
   b.position.y = -i * 0.022;
   charmPivot.add(b);
 }
-const nazarBlue = new THREE.Mesh(
+const charmMedal = new THREE.Mesh(
   new THREE.CylinderGeometry(0.026, 0.026, 0.008, 16),
-  new THREE.MeshBasicMaterial({ color: 0x1d4ed8 })
+  new THREE.MeshBasicMaterial({ color: 0xfacc15 })
 );
-nazarBlue.rotation.x = Math.PI / 2;
-nazarBlue.position.y = -0.17;
-const nazarWhite = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.011, 0.011, 0.01, 12),
-  new THREE.MeshBasicMaterial({ color: 0xffffff })
-);
-nazarWhite.rotation.x = Math.PI / 2;
-nazarWhite.position.y = -0.17;
-charmPivot.add(nazarBlue, nazarWhite);
+charmMedal.rotation.x = Math.PI / 2;
+charmMedal.position.y = -0.17;
+charmPivot.add(charmMedal);
 cockpitGroup.add(charmPivot);
 
-// Руль + Левая рука водителя (крутятся вместе)
+// Руль + Левая рука водителя
 const steeringPivot = new THREE.Group();
 steeringPivot.position.set(-0.36, 0.86, -0.46);
 steeringPivot.rotation.x = -0.35;
@@ -596,10 +787,7 @@ const wheelSpoke = new THREE.Mesh(
 );
 steeringPivot.add(wheelRing, wheelSpoke);
 
-// Левая рука на руле (на 11 часов)
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0a378, roughness: 0.72 });
-const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-
 const leftArmGroup = new THREE.Group();
 const leftFist = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.065, 0.075), skinMat);
 leftFist.position.set(-0.07, 0.165, 0.01);
@@ -610,7 +798,7 @@ leftArmGroup.add(leftFist, leftForearm);
 steeringPivot.add(leftArmGroup);
 cockpitGroup.add(steeringPivot);
 
-// Правая рука (держит телефон со стримом ИЛИ сигарету ИЛИ лежит на КПП)
+// Правая рука (держит телефон со стримом ИЛИ сигарету)
 const rightHandPivot = new THREE.Group();
 rightHandPivot.position.set(-0.04, 0.86, -0.42);
 cockpitGroup.add(rightHandPivot);
@@ -619,7 +807,6 @@ const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.046, 0.34, 1
 rightArm.position.set(0.12, -0.14, 0.12);
 rightArm.rotation.set(0.85, 0, 0.52);
 const rightFist = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.068, 0.072), skinMat);
-rightFist.position.set(0, 0, 0);
 rightHandPivot.add(rightArm, rightFist);
 
 function createPhoneStreamTexture() {
@@ -630,25 +817,25 @@ function createPhoneStreamTexture() {
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(0, 0, 180, 320);
   ctx.fillStyle = '#dc2626';
-  ctx.fillRect(12, 14, 68, 24);
+  ctx.fillRect(12, 14, 76, 24);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('CANLI 170', 16, 31);
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('ЭФИР 170', 16, 31);
 
   ctx.fillStyle = '#1d4ed8';
   ctx.fillRect(16, 56, 148, 52);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('SAHİL YOLU ↑', 28, 88);
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('ТРАССА М-4 ↑', 28, 88);
 
   ctx.fillStyle = 'rgba(0,0,0,0.7)';
   ctx.fillRect(12, 195, 156, 110);
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('araba kaç model?', 18, 220);
+  ctx.fillText('Братан наваливай!', 18, 220);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText('Bursa\'dan selam abi', 18, 244);
-  ctx.fillText('beni de al ses gelmiyor', 18, 268);
+  ctx.fillText('Салам из Алматы!', 18, 244);
+  ctx.fillText('Шашки огонь 🔥', 18, 268);
   return new THREE.CanvasTexture(c);
 }
 
@@ -680,7 +867,7 @@ function rebuildPlayerCar(index) {
   if (playerExteriorMesh) {
     playerRoot.remove(playerExteriorMesh);
   }
-  playerExteriorMesh = buildMagandaCarMesh(CAR_CONFIGS[index], false);
+  playerExteriorMesh = buildSedanCarMesh(CAR_CONFIGS[index]);
   playerRoot.add(playerExteriorMesh);
   writeSave();
 }
@@ -693,7 +880,6 @@ playerRoot.add(camera);
 
 function syncCameraAndCockpit() {
   if (state.mode === 'lobby') {
-    // Камера в лобби смотрит спереди-сбоку на машину на фоне заправки MAGANDA PETROL
     if (camera.parent !== scene) scene.add(camera);
     playerExteriorMesh.visible = true;
     cockpitGroup.visible = false;
@@ -725,14 +911,13 @@ function syncCameraAndCockpit() {
   }
 }
 
-// --- РОВНАЯ 4-ПОЛОСНАЯ ТРАССА КАППАДОКИИ (БЕЗ ПРЕПЯТСТВИЙ НА ДОРОГЕ) ---
+// --- РОВНАЯ 4-ПОЛОСНАЯ ТРАССА БЕЗ ПРЕПЯТСТВИЙ НА ДОРОГЕ ---
 const ROAD_HALF_WIDTH = 7.4;
 const SEGMENT_LEN = 45;
 const highwayGroup = new THREE.Group();
 scene.add(highwayGroup);
 const roadSegments = [];
 
-// Плавная, предсказуемая трасса без резких изломов, чтобы поток ехал идеально по полосам
 function getRoadCenterX(z) {
   return Math.sin(z * 0.0012) * 28;
 }
@@ -762,13 +947,11 @@ function buildRoadSegment(segIndex) {
 
   const seg = new THREE.Group();
 
-  // Асфальтовое полотно
   const road = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF_WIDTH * 2, 0.24, SEGMENT_LEN + 1.2), roadMat);
   road.position.set(cx, -0.12, zMid);
   road.rotation.y = yaw;
   seg.add(road);
 
-  // Пустынная земля вокруг
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, SEGMENT_LEN + 2), desertMat);
   ground.position.set(cx, -0.22, zMid);
   ground.rotation.order = 'YXZ';
@@ -776,7 +959,6 @@ function buildRoadSegment(segIndex) {
   ground.rotation.x = -Math.PI / 2;
   seg.add(ground);
 
-  // Металлические отбойники по краям дороги
   [-1, 1].forEach((side) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, SEGMENT_LEN + 1.0), railMat);
     rail.position.set(cx + side * (ROAD_HALF_WIDTH + 0.55), 0.55, zMid);
@@ -784,7 +966,6 @@ function buildRoadSegment(segIndex) {
     seg.add(rail);
   });
 
-  // Скалы Каппадокии СТРОГО далеко за отбойниками (минимум +18 метров от центра дороги)
   for (let i = 0; i < 3; i++) {
     const side = (segIndex + i) % 2 === 0 ? 1 : -1;
     const rock = createRoadsideRock();
@@ -797,7 +978,6 @@ function buildRoadSegment(segIndex) {
     seg.add(rock);
   }
 
-  // Синие дорожные арки ANTALYA 160 / SAHİL YOLU
   if (segIndex > 0 && segIndex % 8 === 0) {
     const arch = new THREE.Group();
     const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 6.4, 8), railMat);
@@ -843,12 +1023,12 @@ function updateHighway() {
   }
 }
 
-// --- ПОПУТНЫЙ ТРАФИК (4 ПОЛОСЫ) И СОПЕРНИК PLAYER8930 ---
+// --- ПОПУТНЫЙ ТРАФИК (4 ПОЛОСЫ) И СОПЕРНИК ---
 const LANE_OFFSETS = [-5.4, -1.85, 1.85, 5.4];
 const TRAFFIC_COLORS = [0xf8fafc, 0xfacc15, 0x38bdf8, 0xef4444, 0x94a3b8, 0x22c55e];
 const trafficCars = [];
 
-const rivalMesh = buildMagandaCarMesh({ color: 0xec4899, spoiler: true }, true);
+const rivalMesh = buildSedanCarMesh({ color: 0xec4899, spoiler: true });
 highwayGroup.add(rivalMesh);
 
 function createTrafficVehicle(zPos, laneOffset) {
@@ -901,7 +1081,7 @@ function resetTraffic() {
   }
 }
 
-// --- БАННЕР MAKAS И ЗАДАНИЯ ---
+// --- БАННЕР ШАШКИ И ЗАДАНИЯ ---
 const makasBannerEl = document.getElementById('makasBanner');
 const makasTitleEl = document.getElementById('makasTitle');
 const makasSubEl = document.getElementById('makasSub');
@@ -915,35 +1095,41 @@ function showMakas(title, sub) {
   makasTimer = 1.5;
 }
 
-const MISSIONS = [
-  { title: 'MAKAS', desc: 'Bir arabanın dibinden hızlı geç (3x)', target: 3, type: 'makas' },
-  { title: 'FREN', desc: '110 km/h üstüne çık ve 85 altına düş', target: 1, type: 'brake' },
-  { title: 'HIZ', desc: '155 km/h üstünde 3 saniye git', target: 3, type: 'speed' }
+const MISSION_META = [
+  { target: 3, type: 'makas' },
+  { target: 1, type: 'brake' },
+  { target: 3, type: 'speed' }
 ];
 let reachedHighSpeed = false;
 
 function updateMissionUI() {
-  const m = MISSIONS[state.missionIndex % MISSIONS.length];
+  const dict = t();
+  const idx = state.missionIndex % MISSION_META.length;
+  const meta = MISSION_META[idx];
+  const mText = dict.missions[idx];
+
   const tEl = document.getElementById('missionTitle');
   const dEl = document.getElementById('missionDesc');
-  if (tEl) tEl.textContent = m.title;
-  if (dEl) dEl.textContent = m.desc;
+  if (tEl) tEl.textContent = mText.title;
+  if (dEl) dEl.textContent = mText.desc;
 
   for (let i = 0; i < 3; i++) {
     const st = document.getElementById('mStep' + i);
-    if (st) st.classList.toggle('done', Math.floor((state.missionProgress / m.target) * 3) > i);
+    if (st) st.classList.toggle('done', Math.floor((state.missionProgress / meta.target) * 3) > i);
   }
 }
 
 function addMissionProgress(val) {
-  const m = MISSIONS[state.missionIndex % MISSIONS.length];
+  const dict = t();
+  const idx = state.missionIndex % MISSION_META.length;
+  const meta = MISSION_META[idx];
   state.missionProgress += val;
-  if (state.missionProgress >= m.target) {
+  if (state.missionProgress >= meta.target) {
     state.runCoins += 50;
     state.coins += 50;
     state.score += 300;
-    showMakas('GÖREV TAMAM!', '+50 ₺ • +300 PUAN');
-    state.missionIndex = (state.missionIndex + 1) % MISSIONS.length;
+    showMakas(dict.missionDoneTitle, dict.missionDoneSub);
+    state.missionIndex = (state.missionIndex + 1) % MISSION_META.length;
     state.missionProgress = 0;
     reachedHighSpeed = false;
     writeSave();
@@ -1025,8 +1211,9 @@ function updateAudio() {
   gainNode.gain.setTargetAtTime(0.05 + state.throttle * 0.075, now, 0.05);
 }
 
-// --- ЭКРАН АВАРИИ KAZA! ---
+// --- ЭКРАН АВАРИИ ---
 function triggerCrash() {
+  const dict = t();
   state.mode = 'crash';
   playEffectSound(true);
   const crackEl = document.getElementById('windshieldCrack');
@@ -1039,17 +1226,18 @@ function triggerCrash() {
   const kDist = document.getElementById('kazaDist');
   const kMakas = document.getElementById('kazaMakas');
   const kCoins = document.getElementById('kazaCoins');
-  if (kDist) kDist.textContent = `${(state.distance / 1000).toFixed(1).replace('.', ',')} km`;
+  if (kDist) kDist.textContent = `${(state.distance / 1000).toFixed(1)} ${dict.km}`;
   if (kMakas) kMakas.textContent = `${state.makasCount}`;
-  if (kCoins) kCoins.textContent = `+${state.runCoins} ₺`;
+  if (kCoins) kCoins.textContent = `+${state.runCoins} ₽`;
 
   const crashModal = document.getElementById('crashModal');
   if (crashModal) crashModal.classList.remove('hidden');
 }
 
-// --- ФИЗИКА МАШИНЫ, ПОТОК ТРАФИКА И АНИМАЦИЯ САЛОНА ---
+// --- ФИЗИКА МАШИНЫ И ПОТОК ТРАФИКА ---
 function updateRace(dt) {
   const cfg = CAR_CONFIGS[state.carIndex];
+  const dict = t();
 
   state.throttle += ((controls.gas ? 1 : 0) - state.throttle) * Math.min(1, dt * 10);
   state.brake += ((controls.brake ? 1 : 0) - state.brake) * Math.min(1, dt * 12);
@@ -1059,10 +1247,8 @@ function updateRace(dt) {
   state.steer += (steerIn - state.steer) * Math.min(1, dt * (steerIn !== 0 ? cfg.steerResp : 6.0));
   state.steerVisual += (state.steer - state.steerVisual) * Math.min(1, dt * 14);
 
-  // Поворот руля вместе с левой рукой
   steeringPivot.rotation.z = state.steerVisual * 1.95;
 
-  // Плавный подъем правой руки при включении телефона или сигареты
   const targetRightY = state.phoneOpen ? 1.02 : state.smoking ? 0.94 : 0.80;
   const targetRightZ = state.phoneOpen ? -0.36 : state.smoking ? -0.40 : -0.44;
   rightHandPivot.position.y += (targetRightY - rightHandPivot.position.y) * Math.min(1, dt * 10);
@@ -1098,7 +1284,6 @@ function updateRace(dt) {
   state.x += state.vx * dt;
   state.z += state.vz * dt;
 
-  // Упругий отбойник по краям 4-полосного шоссе
   const roadCenter = getRoadCenterX(state.z);
   const maxOff = ROAD_HALF_WIDTH - 0.95;
   if (state.x - roadCenter > maxOff) {
@@ -1131,23 +1316,20 @@ function updateRace(dt) {
   playerRoot.position.set(state.x, 0, state.z);
   playerRoot.rotation.set(0, state.heading, 0);
 
-  // Раскачка четок с глазом Nazar Boncuğu на зеркале
   const targetCharm = -yawRate * 0.55;
   state.charmVel += (targetCharm - state.charmAngle) * 30 * dt;
   state.charmVel *= Math.max(0, 1 - 4.0 * dt);
   state.charmAngle += state.charmVel * dt;
   charmPivot.rotation.z = state.charmAngle;
 
-  // Проверка заданий на торможение и скорость
-  const curM = MISSIONS[state.missionIndex % MISSIONS.length];
-  if (curM.type === 'brake') {
+  const meta = MISSION_META[state.missionIndex % MISSION_META.length];
+  if (meta.type === 'brake') {
     if (kmh > 110) reachedHighSpeed = true;
     if (reachedHighSpeed && kmh < 85 && kmh > 10) addMissionProgress(1);
-  } else if (curM.type === 'speed') {
+  } else if (meta.type === 'speed') {
     if (kmh >= 155) addMissionProgress(dt);
   }
 
-  // Движение соперника Player8930
   const gap = state.z - state.rivalZ;
   const targetRivalSpd = gap > 55 ? 27 : gap < -40 ? 45 : 35;
   state.rivalSpeed += (targetRivalSpd - state.rivalSpeed) * Math.min(1, dt * 1.5);
@@ -1163,7 +1345,6 @@ function updateRace(dt) {
   rivalMesh.position.set(getRoadCenterX(state.rivalZ) + state.rivalX, 0, state.rivalZ);
   rivalMesh.rotation.y = Math.atan2(-getRoadSlopeX(state.rivalZ), -1);
 
-  // Движение потока машин, опасные обгоны MAKAS и столкновения KAZA!
   for (let i = 0; i < trafficCars.length; i++) {
     const tc = trafficCars[i];
     tc.z -= tc.speed * dt;
@@ -1196,8 +1377,8 @@ function updateRace(dt) {
       state.runCoins += reward;
       state.combo = Math.min(10, state.combo + 1);
       state.comboTimer = 4.5;
-      showMakas(`MAKAS! +${pts}`, `YAKIN GEÇİŞ • x${state.combo}`);
-      if (curM.type === 'makas') addMissionProgress(1);
+      showMakas(`${dict.makasTitle} +${pts}`, `${dict.makasSub} • x${state.combo}`);
+      if (meta.type === 'makas') addMissionProgress(1);
     }
   }
 
@@ -1214,6 +1395,7 @@ function updateRace(dt) {
 
 // --- ОБНОВЛЕНИЕ HUD ВО ВРЕМЯ ЗАЕЗДА ---
 function updateHud() {
+  const dict = t();
   const kmh = Math.round(Math.abs(state.speed) * 3.6);
   const scoreInt = Math.floor(state.score);
 
@@ -1231,7 +1413,7 @@ function updateHud() {
   if (distEl) distEl.textContent = `${(state.distance / 1000).toFixed(1)}`;
   if (multiEl) multiEl.textContent = `x${state.combo}`;
   if (coinEl) coinEl.textContent = `${state.runCoins}`;
-  if (styleEl) styleEl.textContent = kmh > 145 ? 'MAGANDA' : kmh > 95 ? 'SERİ' : 'USLU';
+  if (styleEl) styleEl.textContent = kmh > 145 ? dict.styleCrazy : kmh > 95 ? dict.styleFast : dict.styleCalm;
 
   const lit = Math.round((state.rpm / 7000) * rpmTickNodes.length);
   for (let i = 0; i < rpmTickNodes.length; i++) {
@@ -1250,22 +1432,22 @@ function updateHud() {
     if (diffM >= 0) {
       r1.classList.add('me');
       r2.classList.remove('me');
-      n1.textContent = 'SEN';
+      n1.textContent = dict.you;
       g1.textContent = '';
-      n2.textContent = 'Player8930';
+      n2.textContent = dict.rival;
       g2.textContent = `-${diffM} m`;
     } else {
       r1.classList.remove('me');
       r2.classList.add('me');
-      n1.textContent = 'Player8930';
+      n1.textContent = dict.rival;
       g1.textContent = '';
-      n2.textContent = 'SEN';
+      n2.textContent = dict.you;
       g2.textContent = `${diffM} m`;
     }
   }
 }
 
-// --- ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ (ЛОББИ / ГОНКА / ПАУЗА) ---
+// --- ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ ---
 const lobbyModal = document.getElementById('lobbyModal');
 const gameHud = document.getElementById('gameHud');
 const pauseModal = document.getElementById('pauseModal');
@@ -1287,6 +1469,7 @@ function enterLobby() {
   if (bEl) bEl.textContent = `${state.bestScore}`;
   if (cEl) cEl.textContent = `${state.coins}`;
 
+  applyLanguage();
   syncCameraAndCockpit();
 }
 
@@ -1315,12 +1498,23 @@ function startNewRace() {
   state.rivalZ = -20;
   state.rivalX = -1.85;
 
+  applyLanguage();
   updateHighway();
   resetTraffic();
-  updateMissionUI();
   syncCameraAndCockpit();
   initAudio();
 }
+
+// --- ПЕРЕКЛЮЧЕНИЕ ЯЗЫКОВ (RU / KZ / EN / TR) ---
+function cycleLanguage() {
+  const nextIdx = (LANG_ORDER.indexOf(state.lang) + 1) % LANG_ORDER.length;
+  state.lang = LANG_ORDER[nextIdx];
+  applyLanguage();
+  writeSave();
+}
+
+document.getElementById('btnLangLobby')?.addEventListener('click', cycleLanguage);
+document.getElementById('btnLangPause')?.addEventListener('click', cycleLanguage);
 
 // --- ПРИВЯЗКА ВСЕХ КНОПОК ---
 function bindHold(id, key) {
@@ -1349,7 +1543,6 @@ bindHold('btnGas', 'gas');
 bindHold('btnBrake', 'brake');
 bindHold('btnHandbrake', 'handbrake');
 
-// Кнопки гаража в лобби
 document.querySelectorAll('.garage-btn[data-car]').forEach((btn) => {
   const idx = Number(btn.getAttribute('data-car'));
   btn.classList.toggle('active', idx === state.carIndex);
@@ -1361,24 +1554,19 @@ document.querySelectorAll('.garage-btn[data-car]').forEach((btn) => {
   });
 });
 
-const btnLobbySound = document.getElementById('btnLobbySound');
-if (btnLobbySound) {
-  btnLobbySound.textContent = state.soundEnabled ? 'SES: AÇIK' : 'SES: KAPALI';
-  btnLobbySound.addEventListener('click', () => {
-    state.soundEnabled = !state.soundEnabled;
-    btnLobbySound.textContent = state.soundEnabled ? 'SES: AÇIK' : 'SES: KAPALI';
-    writeSave();
-  });
-}
+document.getElementById('btnLobbySound')?.addEventListener('click', () => {
+  state.soundEnabled = !state.soundEnabled;
+  applyLanguage();
+  writeSave();
+});
 
 document.getElementById('btnPlay')?.addEventListener('click', startNewRace);
 document.getElementById('btnSkipMission')?.addEventListener('click', () => {
-  state.missionIndex = (state.missionIndex + 1) % MISSIONS.length;
+  state.missionIndex = (state.missionIndex + 1) % MISSION_META.length;
   state.missionProgress = 0;
   updateMissionUI();
 });
 
-// Интерактив в салоне
 const btnSmoke = document.getElementById('btnSmoke');
 const btnPhone = document.getElementById('btnPhone');
 const btnHighBeam = document.getElementById('btnHighBeam');
@@ -1410,7 +1598,6 @@ btnHighBeam?.addEventListener('click', () => {
 
 btnHorn?.addEventListener('click', () => playEffectSound(false));
 
-// Камера и пауза
 document.getElementById('btnCamView')?.addEventListener('click', () => {
   state.thirdPerson = !state.thirdPerson;
   syncCameraAndCockpit();
@@ -1441,7 +1628,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// --- СТАРТ В ЛОББИ НА ЗАПРАВКЕ MAGANDA PETROL ---
+// --- СТАРТ В ЛОББИ ---
 enterLobby();
 
 let lastTime = performance.now();
