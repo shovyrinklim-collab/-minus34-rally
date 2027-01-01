@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Maganda Simülatör — E63 AMG</title>
+  <title>Maganda Simülatör</title>
   <style>
     * {
       box-sizing: border-box;
@@ -22,7 +22,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #140c08;
+      background: #1a110b;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
       color: #ffffff;
     }
@@ -40,27 +40,27 @@
       display: none !important;
     }
 
-    /* Оверлей трещин на лобовом стекле */
+    /* Трещины на лобовом при аварии */
     #windshieldCrack {
       position: fixed;
       inset: 0;
       z-index: 8;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.2s ease;
+      transition: opacity 0.15s ease;
     }
 
     #windshieldCrack.active {
-      opacity: 0.92;
+      opacity: 0.94;
     }
 
-    /* Всплывающее уведомление MAKAS / Задание */
+    /* Всплывающее уведомление MAKAS */
     #makasBanner {
       position: fixed;
-      top: 32%;
+      top: 30%;
       left: 50%;
       transform: translate(-50%, -50%) scale(0.85);
-      z-index: 35;
+      z-index: 30;
       pointer-events: none;
       text-align: center;
       opacity: 0;
@@ -73,31 +73,39 @@
     }
 
     .makas-title {
-      font-size: 30px;
+      font-size: 32px;
       font-weight: 900;
       font-style: italic;
       color: #facc15;
-      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85), 0 0 20px rgba(250, 204, 21, 0.55);
-      letter-spacing: 1px;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9);
     }
 
     .makas-sub {
       font-size: 14px;
       font-weight: 800;
       color: #ffffff;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
     }
 
-    /* ВЕРХНИЙ ЛЕВЫЙ HUD (СЧЕТ, ДИСТАНЦИЯ, МОНЕТЫ, ЛИДЕРБОРД 1 vs 2) */
+    /* ИГРОВОЙ HUD (СКРЫТ В ЛОББИ) */
+    #gameHud {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    #gameHud button {
+      pointer-events: auto;
+    }
+
     .hud-top-left {
       position: fixed;
       top: max(10px, env(safe-area-inset-top));
       left: max(14px, env(safe-area-inset-left));
-      z-index: 20;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      pointer-events: none;
+      gap: 5px;
     }
 
     .score-row {
@@ -110,45 +118,44 @@
       font-size: 28px;
       font-weight: 900;
       line-height: 1;
-      color: #ffffff;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
       font-variant-numeric: tabular-nums;
     }
 
     .score-sub {
       font-size: 11px;
       font-weight: 700;
-      color: rgba(255, 255, 255, 0.85);
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+      color: #fde68a;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
     }
 
     .multi-badge {
       font-size: 20px;
       font-weight: 900;
       color: #facc15;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
     }
 
     .coin-pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 800;
       color: #fde047;
-      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75);
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.85);
     }
 
     .coin-dot {
-      width: 15px;
-      height: 15px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       background: radial-gradient(circle at 30% 30%, #fef08a, #eab308);
       border: 1.5px solid #ca8a04;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 9px;
+      font-size: 10px;
       color: #713f12;
       font-weight: 900;
     }
@@ -156,17 +163,16 @@
     .style-tag {
       font-size: 11px;
       font-weight: 800;
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
       color: #fed7aa;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
     }
 
     .duel-board {
       display: flex;
       flex-direction: column;
       gap: 3px;
-      width: 175px;
-      margin-top: 2px;
+      width: 170px;
     }
 
     .duel-row {
@@ -175,14 +181,13 @@
       justify-content: space-between;
       padding: 4px 8px;
       border-radius: 6px;
-      background: rgba(20, 15, 12, 0.55);
+      background: rgba(20, 15, 12, 0.6);
       font-size: 12px;
       font-weight: 800;
-      backdrop-filter: blur(4px);
     }
 
     .duel-row.me {
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.9);
       color: #111827;
     }
 
@@ -197,18 +202,15 @@
       color: #111827;
     }
 
-    /* ВЕРХНИЙ ЦЕНТРАЛЬНЫЙ БЛОК ЗАДАНИЙ (MAKAS / FREN / GEÇ) */
+    /* Задание сверху по центру */
     .mission-box {
       position: fixed;
       top: max(10px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
-      z-index: 22;
-      width: min(370px, 46vw);
-      background: rgba(22, 16, 12, 0.76);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      width: min(360px, 46vw);
+      background: rgba(22, 16, 12, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 10px;
       padding: 8px 12px;
       display: flex;
@@ -220,7 +222,7 @@
     .mission-info {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
       flex: 1;
     }
 
@@ -228,7 +230,6 @@
       font-size: 14px;
       font-weight: 900;
       color: #facc15;
-      letter-spacing: 0.6px;
     }
 
     .mission-desc {
@@ -247,7 +248,7 @@
       height: 4px;
       flex: 1;
       border-radius: 2px;
-      background: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.25);
     }
 
     .m-step.done {
@@ -256,21 +257,19 @@
 
     .btn-skip-mission {
       background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       border-radius: 7px;
       padding: 6px 11px;
       color: #ffffff;
       font-size: 11px;
       font-weight: 800;
-      letter-spacing: 0.5px;
     }
 
-    /* ВЕРХНИЙ ПРАВЫЙ HUD (КНОПКИ КАМЕРЫ, НАСТРОЙКИ ПОСАДКИ, ПАУЗЫ) */
+    /* Кнопки справа сверху (Камера, Пауза) */
     .hud-top-right {
       position: fixed;
       top: max(10px, env(safe-area-inset-top));
       right: max(14px, env(safe-area-inset-right));
-      z-index: 22;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -280,13 +279,11 @@
       width: 40px;
       height: 40px;
       border-radius: 50%;
-      background: rgba(20, 15, 12, 0.65);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(20, 15, 12, 0.68);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
       color: #ffffff;
       font-size: 16px;
-      font-weight: 700;
+      font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -294,27 +291,13 @@
 
     .circle-top-btn:active {
       transform: scale(0.92);
-      background: rgba(255, 255, 255, 0.25);
     }
 
-    #fpsBadge {
-      position: fixed;
-      top: max(56px, calc(env(safe-area-inset-top) + 46px));
-      right: max(16px, env(safe-area-inset-right));
-      z-index: 20;
-      font-size: 11px;
-      font-weight: 700;
-      color: #4ade80;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
-      pointer-events: none;
-    }
-
-    /* КНОПКИ ИНТЕРАКТИВА В САЛОНЕ СЛЕВА (СИГАРЕТА, ФАРЫ, КЛАКСОН, ТЕЛЕФОН) */
+    /* Кнопки интерактива в салоне слева */
     .cabin-actions {
       position: fixed;
       left: max(16px, env(safe-area-inset-left));
-      bottom: max(112px, calc(env(safe-area-inset-bottom) + 98px));
-      z-index: 21;
+      bottom: max(108px, calc(env(safe-area-inset-bottom) + 94px));
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -326,43 +309,33 @@
     }
 
     .action-circle {
-      width: 46px;
-      height: 46px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
-      background: rgba(20, 15, 12, 0.58);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      background: rgba(20, 15, 12, 0.6);
+      border: 1.5px solid rgba(255, 255, 255, 0.32);
       color: #ffffff;
-      font-size: 19px;
+      font-size: 18px;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.12s ease, background 0.15s ease;
     }
 
     .action-circle.active {
-      background: rgba(250, 204, 21, 0.35);
+      background: rgba(250, 204, 21, 0.38);
       border-color: #facc15;
-      box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
     }
 
-    .action-circle:active {
-      transform: scale(0.92);
-    }
-
-    /* НИЖНИЙ ЦЕНТРАЛЬНЫЙ СПИДОМЕТР + ТАХОМЕТР + ПЕРЕДАЧА (КАК НА СКРИНАХ) */
+    /* Нижний центральный спидометр */
     .maganda-dash {
       position: fixed;
       bottom: max(12px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
-      z-index: 20;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 4px;
-      pointer-events: none;
     }
 
     .rpm-ticks {
@@ -375,7 +348,7 @@
     .rpm-tick {
       width: 5px;
       height: 8px;
-      background: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.25);
       transform: skewX(-18deg);
       border-radius: 1px;
     }
@@ -386,7 +359,6 @@
 
     .rpm-tick.red.lit {
       background: #ef4444;
-      box-shadow: 0 0 6px #ef4444;
     }
 
     .dash-main-row {
@@ -399,14 +371,13 @@
       width: 32px;
       height: 32px;
       border-radius: 7px;
-      background: rgba(15, 12, 10, 0.75);
-      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      background: rgba(15, 12, 10, 0.8);
+      border: 1.5px solid rgba(255, 255, 255, 0.6);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 17px;
       font-weight: 900;
-      color: #ffffff;
     }
 
     .speed-readout {
@@ -419,35 +390,30 @@
       font-size: 38px;
       font-weight: 900;
       line-height: 0.95;
-      color: #ffffff;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
       font-variant-numeric: tabular-nums;
     }
 
     .speed-kmh {
       font-size: 11px;
       font-weight: 800;
-      color: rgba(255, 255, 255, 0.85);
     }
 
-    /* НИЖНИЕ ПЕДАЛИ И РУЛЬ (КРУГЛЫЕ < > СЛЕВА, РУЧНИК + ПЕДАЛИ СПРАВА) */
+    /* Кнопки руля и педалей */
     .controls-left {
       position: fixed;
       bottom: max(14px, env(safe-area-inset-bottom));
       left: max(16px, env(safe-area-inset-left));
-      z-index: 22;
       display: flex;
       gap: 12px;
     }
 
     .steer-circle {
-      width: 76px;
-      height: 76px;
+      width: 74px;
+      height: 74px;
       border-radius: 50%;
-      background: rgba(20, 15, 12, 0.55);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      border: 2px solid rgba(255, 255, 255, 0.34);
+      background: rgba(20, 15, 12, 0.58);
+      border: 2px solid rgba(255, 255, 255, 0.36);
       color: #ffffff;
       font-size: 28px;
       font-weight: 800;
@@ -457,8 +423,7 @@
     }
 
     .steer-circle.active {
-      background: rgba(255, 255, 255, 0.28);
-      border-color: #ffffff;
+      background: rgba(255, 255, 255, 0.3);
       transform: scale(0.94);
     }
 
@@ -466,18 +431,17 @@
       position: fixed;
       bottom: max(14px, env(safe-area-inset-bottom));
       right: max(16px, env(safe-area-inset-right));
-      z-index: 22;
       display: flex;
       align-items: flex-end;
       gap: 10px;
     }
 
     .handbrake-circle {
-      width: 52px;
-      height: 52px;
+      width: 50px;
+      height: 50px;
       border-radius: 50%;
-      background: rgba(20, 15, 12, 0.62);
-      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(20, 15, 12, 0.65);
+      border: 1.5px solid rgba(255, 255, 255, 0.36);
       color: #ffffff;
       font-size: 13px;
       font-weight: 900;
@@ -488,118 +452,69 @@
     }
 
     .handbrake-circle.active {
-      background: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.55);
       border-color: #ef4444;
     }
 
     .pedal-brake {
-      width: 66px;
-      height: 82px;
-      border-radius: 12px;
-      background: linear-gradient(180deg, rgba(226, 232, 240, 0.85), rgba(148, 163, 184, 0.85));
+      width: 64px;
+      height: 80px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(226, 232, 240, 0.88), rgba(148, 163, 184, 0.88));
       border: 2px solid #334155;
       color: #0f172a;
       font-size: 11px;
       font-weight: 900;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
     }
 
     .pedal-gas {
-      width: 64px;
-      height: 118px;
-      border-radius: 12px;
-      background: linear-gradient(180deg, rgba(241, 245, 249, 0.88), rgba(148, 163, 184, 0.88));
+      width: 62px;
+      height: 114px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(241, 245, 249, 0.9), rgba(148, 163, 184, 0.9));
       border: 2px solid #334155;
       color: #0f172a;
       font-size: 12px;
       font-weight: 900;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
     }
 
     .pedal-brake.active, .pedal-gas.active {
       transform: scale(0.94) translateY(3px);
-      filter: brightness(0.82);
+      filter: brightness(0.8);
     }
 
-    /* ПАНЕЛЬ НАСТРОЙКИ ПОСАДКИ В САЛОНЕ */
-    #cockpitDrawer {
-      position: fixed;
-      top: max(58px, calc(env(safe-area-inset-top) + 48px));
-      right: max(14px, env(safe-area-inset-right));
-      z-index: 45;
-      width: min(270px, 84vw);
-      background: rgba(16, 12, 10, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 14px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      font-size: 12px;
-    }
-
-    .drawer-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-weight: 800;
-      color: #facc15;
-    }
-
-    .slider-row {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .slider-row label {
-      display: flex;
-      justify-content: space-between;
-      color: #e2e8f0;
-      font-size: 11px;
-    }
-
-    .slider-row input[type="range"] {
-      width: 100%;
-      accent-color: #facc15;
-    }
-
-    /* СТАРТОВОЕ МЕНЮ В СТИЛЕ MAGANDA SİMÜLATÖR */
-    #menuModal {
+    /* =====================================================================
+       ЛОББИ НА ЗАПРАВКЕ MAGANDA PETROL (КАК НА СКРИНШОТЕ)
+       ===================================================================== */
+    #lobbyModal {
       position: fixed;
       inset: 0;
-      z-index: 80;
-      background: linear-gradient(180deg, rgba(20, 12, 8, 0.35) 0%, rgba(15, 10, 8, 0.72) 100%);
+      z-index: 60;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     }
 
-    .menu-top-bar {
+    .lobby-top {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
     }
 
     .maganda-logo {
-      font-size: clamp(26px, 4.5vw, 38px);
+      font-size: clamp(28px, 4.8vw, 40px);
       font-weight: 900;
       font-style: italic;
-      line-height: 0.95;
+      line-height: 0.92;
       color: #ffffff;
-      text-shadow: 0 3px 0 #000000, 0 6px 18px rgba(0, 0, 0, 0.8);
-      letter-spacing: -0.5px;
+      text-shadow: 0 3px 0 #000000, 0 6px 18px rgba(0, 0, 0, 0.85);
     }
 
     .maganda-logo span {
@@ -607,125 +522,192 @@
       color: #facc15;
     }
 
-    .menu-record {
+    .lobby-record {
       margin-top: 6px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #fde047;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+      font-size: 14px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
     }
 
-    .menu-profile-bar {
+    .lobby-right-pills {
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
     }
 
-    .menu-card-pill {
-      background: rgba(18, 14, 11, 0.82);
-      border: 1.5px solid rgba(255, 255, 255, 0.22);
+    .lobby-pill {
+      background: rgba(18, 14, 11, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
       border-radius: 10px;
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #ffffff;
+      padding: 7px 13px;
+      font-size: 14px;
+      font-weight: 900;
       display: flex;
       align-items: center;
       gap: 6px;
     }
 
-    .menu-bottom-bar {
+    .lobby-bottom {
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
       gap: 12px;
-      flex-wrap: wrap;
     }
 
-    .menu-toggles {
+    .garage-bar {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
     }
 
-    .menu-opt-btn {
-      background: rgba(18, 14, 11, 0.86);
-      border: 1.5px solid rgba(255, 255, 255, 0.24);
+    .garage-btn {
+      background: rgba(20, 15, 12, 0.86);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
       border-radius: 10px;
-      padding: 9px 13px;
-      color: #f8fafc;
+      padding: 10px 14px;
+      color: #ffffff;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 900;
+      letter-spacing: 0.4px;
     }
 
-    .menu-opt-btn.active {
+    .garage-btn.active {
       background: #facc15;
       color: #111827;
       border-color: #fef08a;
     }
 
-    .oyna-wrap {
+    .oyna-area {
       display: flex;
       flex-direction: column;
       align-items: flex-end;
       gap: 6px;
     }
 
-    .map-badge {
-      background: rgba(18, 14, 11, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.24);
+    .kapadokya-card {
+      background: rgba(18, 14, 11, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.26);
       border-radius: 8px;
-      padding: 5px 12px;
+      padding: 6px 14px;
       text-align: right;
     }
 
-    .map-badge-title {
-      font-size: 13px;
+    .kapadokya-card div:first-child {
+      font-size: 14px;
       font-weight: 900;
-      color: #ffffff;
     }
 
-    .map-badge-sub {
+    .kapadokya-card div:last-child {
       font-size: 10px;
-      font-weight: 700;
+      font-weight: 800;
       color: #facc15;
     }
 
-    #btnStart {
+    #btnPlay {
       background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
       border: 2px solid #fef9c3;
       border-radius: 12px;
-      padding: 14px 38px;
+      padding: 14px 44px;
       color: #111827;
-      font-size: 22px;
+      font-size: 24px;
       font-weight: 900;
       letter-spacing: 1px;
-      box-shadow: 0 8px 24px rgba(234, 179, 8, 0.45);
-      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
     }
 
-    #btnStart:active {
+    #btnPlay:active {
       transform: scale(0.96);
+    }
+
+    /* ЭКРАН ПАУЗЫ DURAKLATILDI И АВАРИИ KAZA! */
+    .overlay-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 75;
+      background: rgba(12, 9, 7, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: min(440px, 92vw);
+      background: rgba(24, 18, 14, 0.96);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: 28px;
+      font-weight: 900;
+      font-style: italic;
+      color: #ffffff;
+    }
+
+    .modal-title.crash {
+      color: #ef4444;
+    }
+
+    .kaza-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .kaza-stat-val {
+      font-size: 18px;
+      font-weight: 900;
+      color: #facc15;
+    }
+
+    .kaza-stat-lbl {
+      font-size: 10px;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+
+    .modal-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+    }
+
+    .modal-btn.primary {
+      background: #facc15;
+      color: #111827;
+      border-color: #fef08a;
     }
   </style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
 
-  <!-- Трещины лобового стекла при аварии -->
+  <!-- Трещины лобового стекла -->
   <svg id="windshieldCrack" viewBox="0 0 1000 600" preserveAspectRatio="none">
-    <g stroke="rgba(255,255,255,0.78)" stroke-width="2.4" fill="none">
-      <polyline points="620,280 540,210 430,180 310,90 180,30" />
-      <polyline points="620,280 690,190 810,130 940,60" />
-      <polyline points="620,280 740,310 890,360 990,450" />
-      <polyline points="620,280 570,380 480,490 390,590" />
-      <polyline points="620,280 470,290 320,330 140,420" />
-      <polyline points="620,280 640,140 610,20" />
-      <polygon points="575,245 645,235 675,295 615,335 560,295" />
-      <polygon points="520,205 670,185 735,305 610,385 495,305" />
-      <polygon points="440,165 710,135 815,325 605,455 415,320" />
+    <g stroke="rgba(255,255,255,0.82)" stroke-width="2.5" fill="none">
+      <polyline points="600,270 510,190 380,150 240,60" />
+      <polyline points="600,270 700,170 840,110 960,40" />
+      <polyline points="600,270 750,310 910,370 995,460" />
+      <polyline points="600,270 540,390 440,510 350,595" />
+      <polyline points="600,270 430,290 260,340 90,440" />
+      <polygon points="555,235 635,225 665,290 600,335 540,290" />
+      <polygon points="495,190 665,170 735,305 595,390 470,305" />
     </g>
   </svg>
 
@@ -735,152 +717,150 @@
     <div class="makas-sub" id="makasSub">ОПАСНЫЙ ОБГОН x2</div>
   </div>
 
-  <!-- Верхний левый HUD -->
-  <div class="hud-top-left">
-    <div class="score-row">
-      <div>
-        <div class="score-big" id="scoreVal">0</div>
-        <div class="score-sub"><span id="distVal">0.0</span> km</div>
+  <!-- ИГРОВОЙ HUD (ПОКАЗЫВАЕТСЯ ТОЛЬКО ВО ВРЕМЯ ЕЗДЫ) -->
+  <div id="gameHud" class="hidden">
+    <div class="hud-top-left">
+      <div class="score-row">
+        <div>
+          <div class="score-big" id="scoreVal">0</div>
+          <div class="score-sub"><span id="distVal">0.0</span> km</div>
+        </div>
+        <div class="multi-badge" id="multiVal">x1</div>
+        <div class="coin-pill"><span class="coin-dot">₺</span><span id="coinVal">0</span></div>
       </div>
-      <div class="multi-badge" id="multiVal">x1</div>
-      <div class="coin-pill"><span class="coin-dot">₺</span><span id="coinVal">0</span></div>
-    </div>
-    <div class="style-tag" id="styleTag">USLU • КАППАДОКИЯ</div>
-    <div class="duel-board">
-      <div class="duel-row" id="rowFirst">
-        <span><span class="duel-rank">1</span><span id="nameFirst">Player8930</span></span>
-        <span id="gapFirst"></span>
-      </div>
-      <div class="duel-row me" id="rowSecond">
-        <span><span class="duel-rank">2</span><span id="nameSecond">SEN (E63)</span></span>
-        <span id="gapSecond">-12 m</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Верхнее задание (MAKAS / FREN / HIZ) -->
-  <div class="mission-box" id="missionBox">
-    <div class="mission-info">
-      <div class="mission-title" id="missionTitle">MAKAS</div>
-      <div class="mission-desc" id="missionDesc">Пройди впритирку мимо машины</div>
-      <div class="mission-steps">
-        <div class="m-step" id="mStep0"></div>
-        <div class="m-step" id="mStep1"></div>
-        <div class="m-step" id="mStep2"></div>
+      <div class="style-tag" id="styleTag">USLU</div>
+      <div class="duel-board">
+        <div class="duel-row" id="rowFirst">
+          <span><span class="duel-rank">1</span><span id="nameFirst">Player8930</span></span>
+          <span id="gapFirst"></span>
+        </div>
+        <div class="duel-row me" id="rowSecond">
+          <span><span class="duel-rank">2</span><span id="nameSecond">SEN</span></span>
+          <span id="gapSecond">-12 m</span>
+        </div>
       </div>
     </div>
-    <button class="btn-skip-mission" id="btnSkipMission">GEÇ</button>
-  </div>
 
-  <!-- Верхний правый HUD -->
-  <div class="hud-top-right">
-    <button class="circle-top-btn" id="btnCamView" title="Камера">📷</button>
-    <button class="circle-top-btn" id="btnDayNight" title="Закат / Ночь">🌅</button>
-    <button class="circle-top-btn" id="btnCockpit" title="Посадка">⚙️</button>
-    <button class="circle-top-btn" id="btnPause" title="Меню">❚❚</button>
-  </div>
-  <div id="fpsBadge">60 FPS</div>
-
-  <!-- Кнопки интерактива в салоне слева -->
-  <div class="cabin-actions" id="cabinActions">
-    <div class="cabin-row">
-      <button class="action-circle" id="btnSmoke" title="Сигарета">🚬</button>
-      <button class="action-circle" id="btnHorn" title="Сигнал">📢</button>
+    <div class="mission-box">
+      <div class="mission-info">
+        <div class="mission-title" id="missionTitle">MAKAS</div>
+        <div class="mission-desc" id="missionDesc">Bir arabanın dibinden hızlı geç</div>
+        <div class="mission-steps">
+          <div class="m-step" id="mStep0"></div>
+          <div class="m-step" id="mStep1"></div>
+          <div class="m-step" id="mStep2"></div>
+        </div>
+      </div>
+      <button class="btn-skip-mission" id="btnSkipMission">GEÇ</button>
     </div>
-    <div class="cabin-row">
-      <button class="action-circle" id="btnHighBeam" title="Дальний свет">🔦</button>
-      <button class="action-circle" id="btnPhone" title="Стрим в телефоне">📱</button>
-    </div>
-  </div>
 
-  <!-- Нижняя приборка -->
-  <div class="maganda-dash">
-    <div class="rpm-ticks" id="rpmTicks"></div>
-    <div class="dash-main-row">
-      <div id="gearVal">1</div>
-      <div class="speed-readout">
-        <div id="speedVal">0</div>
-        <div class="speed-kmh">km/h</div>
+    <div class="hud-top-right">
+      <button class="circle-top-btn" id="btnCamView">📷</button>
+      <button class="circle-top-btn" id="btnPause">❚❚</button>
+    </div>
+
+    <div class="cabin-actions">
+      <div class="cabin-row">
+        <button class="action-circle" id="btnSmoke">🚬</button>
+        <button class="action-circle" id="btnHorn">📢</button>
+      </div>
+      <div class="cabin-row">
+        <button class="action-circle" id="btnHighBeam">🔦</button>
+        <button class="action-circle" id="btnPhone">📱</button>
       </div>
     </div>
-  </div>
 
-  <!-- Левое управление (руль) -->
-  <div class="controls-left">
-    <button class="steer-circle" id="btnLeft">‹</button>
-    <button class="steer-circle" id="btnRight">›</button>
-  </div>
+    <div class="maganda-dash">
+      <div class="rpm-ticks" id="rpmTicks"></div>
+      <div class="dash-main-row">
+        <div id="gearVal">1</div>
+        <div class="speed-readout">
+          <div id="speedVal">0</div>
+          <div class="speed-kmh">km/h</div>
+        </div>
+      </div>
+    </div>
 
-  <!-- Правое управление (ручник, тормоз, газ) -->
-  <div class="controls-right">
-    <button class="handbrake-circle" id="btnHandbrake">(P)</button>
-    <button class="pedal-brake" id="btnBrake">ТОРМОЗ</button>
-    <button class="pedal-gas" id="btnGas">ГАЗ</button>
-  </div>
+    <div class="controls-left">
+      <button class="steer-circle" id="btnLeft">‹</button>
+      <button class="steer-circle" id="btnRight">›</button>
+    </div>
 
-  <!-- Настройка посадки в салоне E63 -->
-  <div id="cockpitDrawer" class="hidden">
-    <div class="drawer-head">
-      <span>Посадка в Mercedes E63</span>
-      <button class="circle-top-btn" id="btnCloseDrawer" style="width:28px;height:28px;font-size:12px;">✕</button>
-    </div>
-    <div class="slider-row">
-      <label><span>Влево / Вправо (X)</span><span id="valSeatX">-0.37</span></label>
-      <input type="range" id="seatX" min="-0.80" max="0.80" step="0.01" value="-0.37" />
-    </div>
-    <div class="slider-row">
-      <label><span>Высота (Y)</span><span id="valSeatY">1.09</span></label>
-      <input type="range" id="seatY" min="0.60" max="1.60" step="0.01" value="1.09" />
-    </div>
-    <div class="slider-row">
-      <label><span>Вперёд / Назад (Z)</span><span id="valSeatZ">-0.22</span></label>
-      <input type="range" id="seatZ" min="-0.90" max="0.60" step="0.01" value="-0.22" />
-    </div>
-    <div class="slider-row">
-      <label><span>Угол обзора (FOV)</span><span id="valFov">68°</span></label>
-      <input type="range" id="camFov" min="45" max="95" step="1" value="68" />
-    </div>
-    <div class="slider-row">
-      <label><span>Наклон взгляда</span><span id="valPitch">-0.08</span></label>
-      <input type="range" id="camPitch" min="-0.45" max="0.30" step="0.01" value="-0.08" />
+    <div class="controls-right">
+      <button class="handbrake-circle" id="btnHandbrake">(P)</button>
+      <button class="pedal-brake" id="btnBrake">FREN</button>
+      <button class="pedal-gas" id="btnGas">GAZ</button>
     </div>
   </div>
 
-  <!-- Стартовое меню Maganda Simülatör -->
-  <div id="menuModal">
-    <div class="menu-top-bar">
+  <!-- ЛОББИ НА ЗАПРАВКЕ MAGANDA PETROL -->
+  <div id="lobbyModal">
+    <div class="lobby-top">
       <div>
         <div class="maganda-logo">MAGANDA<span>SİMÜLATÖR</span></div>
-        <div class="menu-record">РЕКОРД: <span id="bestScoreVal">0</span></div>
-        <div id="modelStatus" style="font-size:11px;color:#cbd5e1;margin-top:4px;">Mercedes-AMG E63 Brabus 800</div>
+        <div class="lobby-record">REKOR <span id="bestScoreVal">0</span></div>
       </div>
 
-      <div class="menu-profile-bar">
-        <div class="menu-card-pill">🏎️ E63 AMG</div>
-        <div class="menu-card-pill"><span class="coin-dot">₺</span> <span id="menuCoinsVal">0</span></div>
+      <div class="lobby-right-pills">
+        <div class="lobby-pill">👤 Oyuncu7128</div>
+        <div class="lobby-pill"><span class="coin-dot">₺</span> <span id="lobbyCoinsVal">0</span></div>
       </div>
     </div>
 
-    <div class="menu-bottom-bar">
-      <div class="menu-toggles">
-        <button class="menu-opt-btn" id="btnToggleGfx">Графика: УЛЬТРА</button>
-        <button class="menu-opt-btn active" id="btnToggleSound">Звук V8: ВКЛ</button>
-        <button class="menu-opt-btn" id="btnRepairGlass">Починить стекло</button>
-        <button class="menu-opt-btn" id="btnRestart">↻ Рестарт</button>
+    <div class="lobby-bottom">
+      <div class="garage-bar">
+        <button class="garage-btn active" data-car="0">TOFAŞ ŞAHİN</button>
+        <button class="garage-btn" data-car="1">MAGANDA TURBO</button>
+        <button class="garage-btn" data-car="2">KAPIŞMA GT</button>
+        <button class="garage-btn" id="btnLobbySound">SES: AÇIK</button>
       </div>
 
-      <div class="oyna-wrap">
-        <div class="map-badge">
-          <div class="map-badge-title">KAPADOKYA</div>
-          <div class="map-badge-sub">KAPIŞMA • E63 BITURBO</div>
+      <div class="oyna-area">
+        <div class="kapadokya-card">
+          <div>KAPADOKYA</div>
+          <div>KAPIŞMA • NORMAL</div>
         </div>
-        <button id="btnStart">▶ OYNA</button>
+        <button id="btnPlay">▶ OYNA</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ПАУЗА DURAKLATILDI -->
+  <div id="pauseModal" class="overlay-modal hidden">
+    <div class="modal-card">
+      <div class="modal-title">DURAKLATILDI</div>
+      <button class="modal-btn primary" id="btnResume">DEVAM</button>
+      <button class="modal-btn" id="btnRestartPause">BAŞTAN BAŞLA</button>
+      <button class="modal-btn" id="btnCamPause">KAMERA AÇISI</button>
+      <button class="modal-btn" id="btnToLobbyPause">MENÜ</button>
+    </div>
+  </div>
+
+  <!-- ЭКРАН АВАРИИ KAZA! -->
+  <div id="crashModal" class="overlay-modal hidden">
+    <div class="modal-card">
+      <div class="modal-title crash">KAZA!</div>
+      <div style="font-size:13px;color:#cbd5e1;">Arkadan girdin</div>
+      <div class="kaza-stats">
+        <div>
+          <div class="kaza-stat-val" id="kazaDist">0,0 km</div>
+          <div class="kaza-stat-lbl">YOL</div>
+        </div>
+        <div>
+          <div class="kaza-stat-val" id="kazaMakas">0</div>
+          <div class="kaza-stat-lbl">MAKAS</div>
+        </div>
+        <div>
+          <div class="kaza-stat-val" id="kazaCoins">+0 ₺</div>
+          <div class="kaza-stat-lbl">KAZANDIN</div>
+        </div>
+      </div>
+      <button class="modal-btn primary" id="btnCrashRestart">↻ TEKRAR</button>
+      <button class="modal-btn" id="btnCrashMenu">MENÜ</button>
     </div>
   </div>
 
   <script src="three.min.js"></script>
-  <script src="GLTFLoader.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
